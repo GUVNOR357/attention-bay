@@ -171,8 +171,9 @@ function drawScene(s){if(!W)return;const P=s.P,shipY=PH-48,hw=W*P.width/2;
   // power-ups sit on the river
   for(const p of s.pus){if(p.got)continue;const y=shipY-(p.w-s.d);if(y<-30||y>PH+30)continue;const x=cx(p.w,P)+p.off*hw;if(p.k==='jacket')drawJacket(x,y,s.t);else if(p.k==='spike')drawSpike(x,y,s.t);else drawPU(x,y,p.k,s.t)}
   // the flying firefly, with a short motion trail
-  const o=s.fly;if(o){const col=COL[o.c][1];for(let i=3;i>=1;i--){ctx.globalAlpha=.12*(4-i);shape(o.x-o.dir*i*12,o.y,13-i*1.5,o.s,col)}
-    ctx.globalAlpha=.24;ctx.fillStyle=col;ctx.beginPath();ctx.arc(o.x,o.y,30,0,7);ctx.fill();ctx.globalAlpha=1;shape(o.x,o.y,16,o.s,col)}
+  const o=s.fly;if(o){const col=COL[o.c][1],fa=clamp(Math.min(o.u/.07,(1-o.u)/.07),0,1),sc=.6+.4*fa;
+    for(let i=4;i>=1;i--){const p=o.h[o.h.length-1-i*2];if(!p)continue;ctx.globalAlpha=.1*(5-i)*fa;shape(p[0],p[1],(15-i*1.6)*sc,o.s,col)}
+    ctx.globalAlpha=.24*fa;ctx.fillStyle=col;ctx.beginPath();ctx.arc(o.x,o.y,30*sc,0,7);ctx.fill();ctx.globalAlpha=fa;shape(o.x,o.y,16*sc,o.s,col);ctx.globalAlpha=1}
   for(const f of s.fx){const p=f.t/f.life,a=1-p;
     if(f.k==='hit'){const r=24+p*110,rg=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,r);rg.addColorStop(0,f.col);rg.addColorStop(.35,f.col+'aa');rg.addColorStop(1,f.col+'00');
       ctx.globalAlpha=a;ctx.fillStyle=rg;ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.fill();
@@ -211,8 +212,8 @@ function spawnFly(){const P=g.P,T=g.target,isT=Math.random()<P.tp;let c=T.c,s=T.
   if(!isT){if(P.sim===0){c=other(T.c);s=other(T.s)}else if(P.sim===1){c=other(T.c)}else{if(Math.random()<.55)s=other(T.s);else c=other(T.c)}}
   const r=Math.random(),mix=r<.35?1.6:r<.7?1:.65,ramp=1-.25*Math.min(1,g.t/RUN_SEC);
   const dir=Math.random()<.5?1:-1;
-  g.fly={dir,y0:PH*(.12+Math.random()*.45),arc:(Math.random()*2-1)*PH*.12,u:0,x:dir>0?-30:W+30,y:0,c,s,isT,tr:Math.max(.35,P.travel*mix*ramp)}}
-function placeFly(o){o.x=o.dir>0?-30+(W+60)*o.u:W+30-(W+60)*o.u;o.y=o.y0+Math.sin(o.u*Math.PI)*o.arc}
+  g.fly={dir,y0:PH*(.12+Math.random()*.45),arc:(Math.random()*2-1)*PH*.12,u:0,x:dir>0?-30:W+30,y:0,c,s,isT,tr:Math.max(.5,P.travel*mix*ramp),h:[]}}
+function placeFly(o){o.x=o.dir>0?-30+(W+60)*o.u:W+30-(W+60)*o.u;o.y=o.y0+Math.sin(o.u*Math.PI)*o.arc;o.h.push([o.x,o.y]);if(o.h.length>10)o.h.shift()}
 function fx(x,y,k,o){g.fx.push({x,y,k,t:0,life:k==='hit'?.75:k==='txt'?.8:.5,col:o&&o.col?o.col:o?COL[o.c][1]:'#fff',s:o?o.s:0})}
 function txt(x,y,t,col){g.fx.push({x,y,k:'txt',t:0,life:.8,col,txt:t})}
 
@@ -229,6 +230,9 @@ function applyPU(k,x){const y=PH-48,p=PUS.find(q=>q.k===k);g.puGot++;g.flash=.7;
   txt(x,y-40,p.label,p.col)}
 function getJacket(x){const y=PH-48;g.jkGot++;g.score+=10;g.flash=.35;tone(880*2**((g.jkGot%5)*2/12),.14,.1);fx(x,y,'pu',{col:'#ff8c1a'});txt(x,y-36,'+10','#ffb366')}
 const rnd=a=>a[0]+Math.random()*(a[1]-a[0]),rint=a=>Math.max(2,Math.round(rnd(a)));
+// from level 3, a few jackets in each trail are swapped for spikes, so you swerve and come back
+function trailSpikes(len){const L=st.level,n=L<3?0:L<8?1:L<16?(Math.random()<.5?1:2):2,set=new Set();let k=0;
+  while(set.size<n&&k++<25){const i=2+Math.floor(Math.random()*Math.max(1,len-3));if(i<len&&!set.has(i+1)&&!set.has(i-1))set.add(i)}return set}
 // where the jacket trail sits across the river (-1 left bank … 1 right bank): a weave, pulled to the inside of each bend
 function trail(w){const P=g.P,slope=(cx(w+50,P)-cx(w-50,P))/100;return clamp(P.jkOff*Math.sin(w*P.jkWeave+g.phase)-slope*.5,-.85,.85)}
 function hitSpike(x){const y=PH-48;g.spikes++;
@@ -250,8 +254,9 @@ function step(now){raf=0;if(!g||g.paused)return;const dt=Math.min(.05,(now-g.las
   // river items: life jackets (always there, harder to reach as you level), spikes, and rarer power-ups
   const late=g.t>=RUN_SEC-3,front=g.d+PH;
   // life jackets come in long trails that weave with the river and hug the inside of bends
-  while(!late&&g.nextJk<=front){const w=g.nextJk;g.pus.push({w,off:trail(w),k:'jacket',got:0,chk:0,chain:g.chainId,last:g.chainLeft===1});
-    g.chainLeft--;if(g.chainLeft<=0){g.chainId++;g.chainLeft=rint(P.jkLen);g.nextJk+=P.jkSp+rnd(P.jkGap);g.phase=Math.random()*6}else g.nextJk+=P.jkSp}
+  while(!late&&g.nextJk<=front){const w=g.nextJk;
+    if(g.spikeAt.has(g.chainLeft))g.pus.push({w,off:trail(w),k:'spike',got:0,chk:0});else g.pus.push({w,off:trail(w),k:'jacket',got:0,chk:0,chain:g.chainId,last:g.chainLeft===1});
+    g.chainLeft--;if(g.chainLeft<=0){g.chainId++;g.chainLeft=rint(P.jkLen);g.spikeAt=trailSpikes(g.chainLeft);g.nextJk+=P.jkSp+rnd(P.jkGap);g.phase=Math.random()*6}else g.nextJk+=P.jkSp}
   // spikes and the rare power-up sit away from the jacket trail
   const add=(k)=>{let w=front;while(g.pus.some(q=>q.k!=='jacket'&&Math.abs(q.w-w)<90))w+=90;const tr=trail(w),side=tr>0?-1:1;g.pus.push({w,off:clamp(tr+side*(.5+Math.random()*.3),-.8,.8),k,got:0,chk:0})};
   g.hzT-=dt;if(g.hzT<=0&&!late){g.hzT=P.hz*(.75+Math.random()*.5);add('spike')}
@@ -300,7 +305,7 @@ function preRun(n){const T={c:Math.floor(Math.random()*4),s:Math.floor(Math.rand
   show(`<div class="panel"><h2>Run ${n} of ${RUNS}</h2><p>Your firefly this run:</p><div class="tgt">${svgShape(T.c,T.s,30)} ${COL[T.c][0]} ${SHP[T.s]}</div><p>Hit TAP only when it's on screen. Keep steering for life jackets.</p><button class="big" id="go">Go</button></div>`);
   $('#go').onclick=()=>{audio();hide();held.l=held.r=0;const P=params(st.level);
     g={run:n,t:0,d:0,sx:W/2,tx:W/2,keys:0,fly:null,pus:[],fx:[],hits:0,misses:0,falses:0,stray:0,ignored:0,combo:0,score:0,flash:0,press:0,shield:0,slow:0,hurt:0,wait:.8,puT:9,puSeen:0,puGot:0,nextJk:0,chainLeft:0,chainId:0,chainBroken:{},chains:0,phase:Math.random()*6,jkSeen:0,jkGot:0,hzT:3,spikes:0,wallT:0,P,target:T,off:false,paused:false};
-    g.sx=g.tx=cx(0,P);g.chainLeft=rint(P.jkLen);g.nextJk=180;loop()}}
+    g.sx=g.tx=cx(0,P);g.chainLeft=rint(P.jkLen);g.spikeAt=trailSpikes(g.chainLeft);g.nextJk=180;loop()}}
 
 function endRun(){const r=g;g=null;const slips=r.falses+r.stray,tot=r.hits+r.misses+slips+r.ignored,acc=tot?(r.hits+r.ignored)/tot:1;
   const water=clamp(1-r.wallT/RUN_SEC,0,1),pick=r.jkSeen?r.jkGot/r.jkSeen:1,steer=clamp(.55*water+.45*pick-Math.min(.3,r.spikes*.05),0,1);
