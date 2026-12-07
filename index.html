@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention Bay</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Attention Bay">
+<meta name="theme-color" content="#14102e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, encouraging, game-first. IDEA: a lantern boat on a night river; fireflies drift past.
+   PICTURE: the playable river itself. COLOUR/TYPE: deep indigo night, amber lantern light; Lexend (made for easy reading).
+   LAYOUT: small header, game stage, then progress and how-it-works below. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ff,#0e0c1f);--ink:light-dark(#17142e,#ece9ff);--soft:light-dark(#5b5680,#a7a2cc);--card:light-dark(#fff,#18152f);--line:light-dark(#e2def5,#2a2650);--night:#14102e;--amber:#ffb627}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.08;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--night);color:#f3efff;padding:18px max(4vw,14px) 0}
+.top .in{max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(26px,5vw,36px);font-weight:700}
+.top h1 span{color:var(--amber)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#ffffff14;border:1px solid #ffffff22;border-radius:99px;padding:5px 12px;font-size:14px;white-space:nowrap}
+.chip b{color:var(--amber)}
+.stagewrap{background:var(--night);padding:14px max(4vw,10px) 24px}
+.stage{position:relative;max-width:760px;margin:0 auto;height:min(74vh,660px);min-height:440px;border-radius:20px;overflow:hidden;box-shadow:0 20px 50px #0007}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:#0b0920c4;color:#f3efff;backdrop-filter:blur(3px)}
+#ov[hidden]{display:none}
+.panel{max-width:430px;width:100%;text-align:center}
+.panel h2{font-size:clamp(26px,5vw,34px);margin-bottom:10px}
+.panel p{margin:8px 0;color:#d6d1f5}
+.big{background:var(--amber);color:#1b1200;border:0;border-radius:14px;padding:14px 26px;font-weight:700;font-size:18px;min-height:52px;margin-top:14px}
+.ghost{background:transparent;color:#d6d1f5;border:1px solid #ffffff40;border-radius:14px;padding:10px 18px;min-height:44px;margin-top:10px}
+.tgt{display:inline-flex;align-items:center;gap:10px;background:#ffffff12;border-radius:14px;padding:10px 16px;margin:8px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px;margin:14px 0}
+button.chip{color:inherit;min-height:34px}
+.stats div{background:#ffffff10;border-radius:12px;padding:10px 4px}
+.stats b{display:block;font-size:24px;color:var(--amber)}
+.stats span{font-size:13px;color:#c9c3ee}
+.tips{text-align:left;font-size:15px;color:#d6d1f5;padding-left:20px;margin:10px 0}
+.tips li{margin:4px 0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:760px;margin:0 auto}
+.band h2{font-size:clamp(22px,3.4vw,28px);margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--soft);font-size:15px}
+.hist{display:grid;gap:8px;margin-top:6px}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.row .bar{height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+.row .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9f1c,var(--amber));border-radius:99px}
+.row span:last-child{text-align:right;white-space:nowrap;color:var(--soft)}
+.empty{color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin-top:24px;border-top:1px solid var(--line);padding-top:14px}
+.reset{background:none;border:0;color:var(--soft);text-decoration:underline;padding:8px 0;min-height:44px;font-size:14px}
+</style>
+<header class="top"><div class="in">
+  <h1><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><rect width="34" height="34" rx="8" fill="#fff"/><polygon points="17,5 29,28 5,28" fill="#e11d2e"/><polygon points="17,16.5 22.4,26.8 11.6,26.8" fill="#fff" transform="translate(0,-3.2)"/></svg>Attention <span>Bay</span></h1>
+  <div class="chips"><span class="chip">Level <b id="cLvl">1</b></span><span class="chip">Streak <b id="cStk">0</b> days</span><button class="chip" id="snd" type="button">Sound on</button></div>
+</div></header>
+
+<div class="stagewrap"><div class="stage">
+  <canvas id="cv" aria-label="Game area: steer the boat for power-ups and press TAP when your firefly crosses"></canvas>
+  <div id="ov"></div>
+</div></div>
+
+<section class="band"><div class="wrap">
+  <h2>Your progress</h2>
+  <div id="hist" class="hist"></div>
+  <h2 style="margin-top:34px">How it trains focus</h2>
+  <div class="grid">
+    <div class="card"><h3>Two jobs at once</h3><p>Follow weaving trails of life jackets and dodge spikes with one thumb while the other waits to tap for one kind of firefly. Splitting attention like this is the core of multitasking games built for ADHD.</p></div>
+    <div class="card"><h3>Ignore the decoys</h3><p>Hitting TAP for the wrong firefly, or when nothing is there, counts as a slip. That trains holding back an impulse, not just reacting fast.</p></div>
+    <div class="card"><h3>It adapts to you</h3><p>After each run, the river narrows and speeds up if you did well, or eases off if it was too much. You stay at the edge of your ability.</p></div>
+    <div class="card"><h3>Short and daily</h3><p>A session is five 1-minute runs, about 7 minutes. Doing it most days matters more than long sittings.</p></div>
+  </div>
+  <p class="note">A free practice tool, not a medical treatment. It borrows the general idea behind EndeavorOTC (steering plus selective tapping with adaptive difficulty) but hasn't been clinically tested. Progress is saved only in this browser.
+  <br><button class="reset" id="reset" type="button">Reset my progress</button></p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d'),ov=$('#ov');
+const COL=[['amber','#ffb627'],['teal','#2ec4b6'],['coral','#ff6f59'],['violet','#b3a6ff']];
+const SHP=['circle','triangle','square','diamond'];
+const PUS=[{k:'shield',col:'#7aa8ff',label:'Shield'},{k:'slow',col:'#e8f0ff',label:'Slow time'}];
+const RUN_SEC=60,RUNS=5,MAXL=30;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let st=load(),g=null,sess=null,W=0,H=0,PAD=100,PH=0,SW=0,TW=0,raf=0,confirmReset=false;
+
+function load(){try{const s=JSON.parse(localStorage.getItem('lanternway1'));if(s&&s.level)return s}catch(e){}return{level:1,hist:[],days:[]}}
+function save(){try{localStorage.setItem('lanternway1',JSON.stringify(st))}catch(e){}}
+function streak(){const set=new Set(st.days);const d=new Date();if(!set.has(key(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(key(d))){n++;d.setDate(d.getDate()-1)}return n}
+// travel = seconds for a firefly to cross the screen; pu = seconds between power-ups
+// jk = seconds between life jackets, jkOff = how far toward the banks they sit, jkR = how close you must pass; hz = seconds between spikes
+function params(L){const t=(L-1)/(MAXL-1);return{speed:110+t*210,width:.58-t*.32,curve:.9+t*1.1,travel:1.0-t*.6,gap:.9-t*.55,tp:.45,pu:17-t*2,jkSp:58+t*14,jkLen:[8-t*4,11-t*5],jkGap:[70+t*200,150+t*300],jkOff:.3+t*.5,jkWeave:.0035*(1+t*1.4),jkR:42-t*18,hz:4.6-t*2.6,sim:L<8?0:L<16?1:2}}
+
+// sound
+let ac=null;
+function audio(){if(!st.sound)return;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
+function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
+const SCALE=[0,2,4,7,9,12,14,16,19,21,24];
+function plinkHit(){const f=660*2**(SCALE[Math.min(g.combo,10)]/12);tone(f,.4,.28);tone(f*2,.2,.08);tone(f*3,.12,.03)}
+function plinkIgnore(){tone(990*2**(SCALE[Math.min(g.combo,10)]/12),.2,.12)}
+function chime(){[0,4,7,12].forEach((n,i)=>tone(784*2**(n/12),.28,.14,'sine',i*.06))}
+function bonk(){tone(150,.22,.2,'triangle')}
+
+function size(){const r=cv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);PAD=clamp(H*.2,92,126);PH=H-PAD;TW=clamp(W*.3,104,190);SW=W-TW-10}
+const ro=new ResizeObserver(()=>{size();if(!g)drawScene(idle)});ro.observe(cv);
+
+function cx(p,P){const w=W*P.width,a=(W-w)/2*.92;const f=P.curve;return W/2+a*(.5*Math.sin(p*.0021*f+.5)+.3*Math.sin(p*.0047*f+2.1)+.2*Math.sin(p*.0093*f+4))}
+
+function shape(x,y,r,s,col){ctx.fillStyle=col;ctx.beginPath();
+  if(s===0)ctx.arc(x,y,r,0,Math.PI*2);
+  else if(s===1){ctx.moveTo(x,y-r*1.05);ctx.lineTo(x+r,y+r*.8);ctx.lineTo(x-r,y+r*.8);ctx.closePath()}
+  else if(s===2)ctx.rect(x-r*.82,y-r*.82,r*1.64,r*1.64);
+  else{ctx.moveTo(x,y-r*1.15);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r*1.15);ctx.lineTo(x-r,y);ctx.closePath()}
+  ctx.fill()}
+function svgShape(c,s,z){const col=COL[c][1],h=z/2;let el;
+  if(s===0)el=`<circle cx="${h}" cy="${h}" r="${h*.8}"/>`;
+  else if(s===1)el=`<polygon points="${h},${z*.08} ${z*.94},${z*.86} ${z*.06},${z*.86}"/>`;
+  else if(s===2)el=`<rect x="${z*.14}" y="${z*.14}" width="${z*.72}" height="${z*.72}"/>`;
+  else el=`<polygon points="${h},${z*.04} ${z*.92},${h} ${h},${z*.96} ${z*.08},${h}"/>`;
+  return `<svg width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" fill="${col}" aria-hidden="true">${el}</svg>`}
+function rrect(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)}
+
+function drawPU(x,y,k,t){const p=PUS.find(q=>q.k===k);
+  ctx.globalAlpha=.22;ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(x,y,24,0,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.strokeStyle=p.col;ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.lineDashOffset=-t*24;ctx.beginPath();ctx.arc(x,y,20,0,7);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=p.col;ctx.beginPath();
+  if(k==='gem'){ctx.moveTo(x,y-12);ctx.lineTo(x+10,y-3);ctx.lineTo(x,y+12);ctx.lineTo(x-10,y-3);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(x-3,y-7);ctx.lineTo(x+2,y-7);ctx.lineTo(x-1,y-2);ctx.closePath();ctx.fill()}
+  else if(k==='shield'){ctx.moveTo(x,y-12);ctx.lineTo(x+10,y-7);ctx.lineTo(x+8,y+5);ctx.lineTo(x,y+12);ctx.lineTo(x-8,y+5);ctx.lineTo(x-10,y-7);ctx.closePath();ctx.fill()}
+  else{ctx.arc(x,y,11,0,7);ctx.fill();ctx.strokeStyle='#1d2a5c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-7);ctx.moveTo(x,y);ctx.lineTo(x+5,y+2);ctx.stroke()}}
+
+function drawJacket(x,y,t){const b=Math.sin(t*4+x)*2;y+=b;
+  ctx.globalAlpha=.22;ctx.fillStyle='#ff8c1a';ctx.beginPath();ctx.arc(x,y,22,0,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='#ff7a00';rrect(x-11,y-12,22,25,6);ctx.fill();
+  ctx.fillStyle='#2a3f86';ctx.beginPath();ctx.moveTo(x-5,y-12);ctx.lineTo(x,y-3);ctx.lineTo(x+5,y-12);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillRect(x-11,y+2,22,3);ctx.fillRect(x-11,y+8,22,3)}
+function drawSpike(x,y,t){const rot=t*1.5+x;
+  ctx.globalAlpha=.28;ctx.fillStyle='#b14cff';ctx.beginPath();ctx.arc(x,y,24,0,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='#9b2cf0';ctx.beginPath();for(let i=0;i<16;i++){const r=i%2?7:17,an=rot+i*Math.PI/8;ctx.lineTo(x+Math.cos(an)*r,y+Math.sin(an)*r)}ctx.closePath();ctx.fill();
+  ctx.fillStyle='#3b0a63';ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill()}
+
+const idle={d:0,sx:0,fly:null,pus:[],fx:[],P:params(1),off:false,t:0,idle:true,press:0};
+
+function drawScene(s){if(!W)return;const P=s.P,shipY=PH-48,hw=W*P.width/2;
+  ctx.fillStyle='#0f1a1a';ctx.fillRect(0,0,W,PH);
+  ctx.fillStyle='#142624';for(let i=0;i<14;i++){const ty=((i*97+s.d*.9)%(PH+80))-40,tx=(i*173)%W;ctx.beginPath();ctx.arc(tx,ty,18+(i%3)*8,0,7);ctx.fill()}
+  const L=[],R=[];for(let y=-8;y<=PH+8;y+=8){const c=cx(s.d+(shipY-y),P);L.push([c-hw,y]);R.push([c+hw,y])}
+  ctx.beginPath();L.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));for(let i=R.length-1;i>=0;i--)ctx.lineTo(R[i][0],R[i][1]);ctx.closePath();
+  const gr=ctx.createLinearGradient(0,0,0,PH);gr.addColorStop(0,'#1d2a5c');gr.addColorStop(1,'#2a3f86');ctx.fillStyle=gr;ctx.fill();
+  ctx.lineWidth=3;ctx.strokeStyle='#5d74c9';ctx.beginPath();L.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.beginPath();R.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+  ctx.strokeStyle='#ffffff22';ctx.lineWidth=2;for(let k=0;k<12;k++){const wp=Math.floor(s.d/60)*60-k*60+60*Math.floor(PH/60),y=shipY-(wp-s.d);if(y<0||y>PH)continue;const c=cx(wp,P)+((k*53)%(hw))-hw/2;ctx.beginPath();ctx.moveTo(c-10,y);ctx.lineTo(c+10,y);ctx.stroke()}
+  // power-ups sit on the river
+  for(const p of s.pus){if(p.got)continue;const y=shipY-(p.w-s.d);if(y<-30||y>PH+30)continue;const x=cx(p.w,P)+p.off*hw;if(p.k==='jacket')drawJacket(x,y,s.t);else if(p.k==='spike')drawSpike(x,y,s.t);else drawPU(x,y,p.k,s.t)}
+  // the flying firefly, with a short motion trail
+  const o=s.fly;if(o){const col=COL[o.c][1];for(let i=3;i>=1;i--){ctx.globalAlpha=.12*(4-i);shape(o.x-o.dir*i*12,o.y,13-i*1.5,o.s,col)}
+    ctx.globalAlpha=.24;ctx.fillStyle=col;ctx.beginPath();ctx.arc(o.x,o.y,30,0,7);ctx.fill();ctx.globalAlpha=1;shape(o.x,o.y,16,o.s,col)}
+  for(const f of s.fx){const p=f.t/f.life,a=1-p;
+    if(f.k==='hit'){const r=24+p*110,rg=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,r);rg.addColorStop(0,f.col);rg.addColorStop(.35,f.col+'aa');rg.addColorStop(1,f.col+'00');
+      ctx.globalAlpha=a;ctx.fillStyle=rg;ctx.beginPath();ctx.arc(f.x,f.y,r,0,7);ctx.fill();
+      shape(f.x,f.y,16*(1+p*1.2),f.s,'#fff8e1');
+      for(let i=0;i<10;i++){const an=i/10*Math.PI*2+f.x,dd=20+p*120;ctx.fillStyle=f.col;ctx.beginPath();ctx.arc(f.x+Math.cos(an)*dd,f.y+Math.sin(an)*dd,3.5*(1-p)+1,0,7);ctx.fill()}}
+    else if(f.k==='txt'){ctx.globalAlpha=a;ctx.fillStyle=f.col;ctx.font='700 18px Lexend,sans-serif';ctx.textAlign='center';ctx.fillText(f.txt,f.x,f.y-p*40)}
+    else{ctx.globalAlpha=a;ctx.strokeStyle=f.k==='ign'?'#bfe9ff':f.k==='pu'?f.col:f.k==='false'?'#ff6f59':'#ffffff77';ctx.lineWidth=f.k==='pu'?4:f.k==='ign'?2:3;ctx.beginPath();ctx.arc(f.x,f.y,14+p*(f.k==='pu'?80:46),0,7);ctx.stroke()}
+    ctx.globalAlpha=1}
+  // boat
+  const bx=s.idle?cx(s.d,P):s.sx,flash=s.flash||0;
+  if(s.shield>0){ctx.strokeStyle='#7aa8ff';ctx.lineWidth=3;ctx.globalAlpha=.8;ctx.beginPath();ctx.arc(bx,shipY,30,0,7);ctx.stroke();ctx.globalAlpha=1}
+  const red=s.off||(s.hurt||0)>0;ctx.globalAlpha=.35+flash*.5;ctx.fillStyle=red?'#ff6f59':'#ffb627';ctx.beginPath();ctx.arc(bx,shipY-6,34+flash*22,0,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='#6b4a2b';ctx.beginPath();ctx.ellipse(bx,shipY+6,13,22,0,0,7);ctx.fill();
+  ctx.fillStyle=red?'#ff6f59':'#ffd166';ctx.beginPath();ctx.arc(bx,shipY-4,7,0,7);ctx.fill();
+  // controls: steering strip on the left, TAP button on the right
+  ctx.fillStyle='#0a0818';ctx.fillRect(0,PH,W,PAD);
+  ctx.fillStyle='#ffffff18';ctx.fillRect(18,PH+PAD/2-3,SW-36,6);
+  ctx.fillStyle='#ffb627';ctx.beginPath();ctx.arc(18+clamp(bx/W,0,1)*(SW-36),PH+PAD/2,16,0,7);ctx.fill();
+  ctx.fillStyle='#a7a2cc';ctx.font='13px Lexend,sans-serif';ctx.textAlign='center';ctx.fillText('drag to steer',SW/2,PH+PAD-14);
+  const pr=s.press||0,bx0=W-TW,by0=PH+10,bw=TW-12,bh=PAD-20;
+  ctx.fillStyle=pr>0?'#ffe08a':'#ffb627';rrect(bx0,by0+pr*3,bw,bh-pr*3,16);ctx.fill();
+  ctx.fillStyle='#1b1200';ctx.font='700 24px Lexend,sans-serif';ctx.fillText('TAP',bx0+bw/2,by0+bh/2+9+pr*2);
+  if(!s.idle){ctx.fillStyle='#00000055';ctx.fillRect(0,0,W,6);ctx.fillStyle='#ffb627';ctx.fillRect(0,0,W*(1-s.t/RUN_SEC),6);
+    ctx.fillStyle='#0b0920aa';rrect(W-118,14,104,44,12);ctx.fill();
+    ctx.fillStyle='#d6d1f5';ctx.textAlign='left';ctx.font='12px Lexend,sans-serif';ctx.fillText('tap for',W-108,41);shape(W-36,36,11,s.target.s,COL[s.target.c][1]);
+    ctx.fillStyle='#ffffffcc';ctx.font='600 14px Lexend,sans-serif';ctx.fillText('Run '+s.run+' of '+RUNS+'  ·  '+s.score,14,34);
+    let hy=58;if(s.combo>=3){ctx.fillStyle='#ffd166';ctx.font='700 18px Lexend,sans-serif';ctx.fillText(s.combo+' in a row',14,hy);hy+=24}
+    ctx.font='600 13px Lexend,sans-serif';
+    if(s.shield>0){ctx.fillStyle='#7aa8ff';ctx.fillText('Shield ×'+s.shield,14,hy);hy+=20}
+    if(s.slow>0){ctx.fillStyle='#e8f0ff';ctx.fillText('Slow time '+Math.ceil(s.slow)+'s',14,hy)}}
+}
+
+function other(i){let j;do j=Math.floor(Math.random()*4);while(j===i);return j}
+// one firefly at a time crosses the screen; speeds are mixed and ramp up over the minute
+function spawnFly(){const P=g.P,T=g.target,isT=Math.random()<P.tp;let c=T.c,s=T.s;
+  if(!isT){if(P.sim===0){c=other(T.c);s=other(T.s)}else if(P.sim===1){c=other(T.c)}else{if(Math.random()<.55)s=other(T.s);else c=other(T.c)}}
+  const r=Math.random(),mix=r<.35?1.6:r<.7?1:.65,ramp=1-.25*Math.min(1,g.t/RUN_SEC);
+  const dir=Math.random()<.5?1:-1;
+  g.fly={dir,y0:PH*(.12+Math.random()*.45),arc:(Math.random()*2-1)*PH*.12,u:0,x:dir>0?-30:W+30,y:0,c,s,isT,tr:Math.max(.35,P.travel*mix*ramp)}}
+function placeFly(o){o.x=o.dir>0?-30+(W+60)*o.u:W+30-(W+60)*o.u;o.y=o.y0+Math.sin(o.u*Math.PI)*o.arc}
+function fx(x,y,k,o){g.fx.push({x,y,k,t:0,life:k==='hit'?.75:k==='txt'?.8:.5,col:o&&o.col?o.col:o?COL[o.c][1]:'#fff',s:o?o.s:0})}
+function txt(x,y,t,col){g.fx.push({x,y,k:'txt',t:0,life:.8,col,txt:t})}
+
+function slip(x,y,soundless){if(g.shield>0){g.shield--;fx(x,y,'pu',{col:'#7aa8ff'});tone(520,.15,.1);txt(x,y-20,'Shield saved you','#7aa8ff')}else{g.combo=0;if(!soundless)bonk()}fx(x,y,'false')}
+
+function press(){if(!g||g.paused)return;g.press=1;const o=g.fly;
+  if(o&&o.x>-12&&o.x<W+12){g.fly=null;g.wait=g.P.gap;
+    if(o.isT){g.hits++;g.combo++;g.flash=1;const pts=25+Math.min(g.combo,10)*5;g.score+=pts;fx(o.x,o.y,'hit',o);txt(o.x,o.y-26,'+'+pts,'#ffe08a');plinkHit()}
+    else{g.falses++;slip(o.x,o.y)}}
+  else{g.stray++;slip(W-TW/2,PH-24)}}
+
+function applyPU(k,x){const y=PH-48,p=PUS.find(q=>q.k===k);g.puGot++;g.flash=.7;chime();fx(x,y,'pu',{col:p.col});
+  if(k==='shield'){g.shield=Math.min(2,g.shield+1)}else{g.slow=5}
+  txt(x,y-40,p.label,p.col)}
+function getJacket(x){const y=PH-48;g.jkGot++;g.score+=10;g.flash=.35;tone(880*2**((g.jkGot%5)*2/12),.14,.1);fx(x,y,'pu',{col:'#ff8c1a'});txt(x,y-36,'+10','#ffb366')}
+const rnd=a=>a[0]+Math.random()*(a[1]-a[0]),rint=a=>Math.max(2,Math.round(rnd(a)));
+// where the jacket trail sits across the river (-1 left bank … 1 right bank): a weave, pulled to the inside of each bend
+function trail(w){const P=g.P,slope=(cx(w+50,P)-cx(w-50,P))/100;return clamp(P.jkOff*Math.sin(w*P.jkWeave+g.phase)-slope*.5,-.85,.85)}
+function hitSpike(x){const y=PH-48;g.spikes++;
+  if(g.shield>0){g.shield--;fx(x,y,'pu',{col:'#7aa8ff'});tone(520,.15,.1);txt(x,y-40,'Shield saved you','#7aa8ff');return}
+  g.score=Math.max(0,g.score-30);g.combo=0;g.hurt=1;bonk();tone(95,.3,.18,'sawtooth');fx(x,y,'false');txt(x,y-40,'-30','#d79bff')}
+
+function step(now){raf=0;if(!g||g.paused)return;const dt=Math.min(.05,(now-g.last)/1000);g.last=now;g.t+=dt;const P=g.P;
+  g.d+=P.speed*dt;
+  if(g.keys)g.tx=clamp(g.tx+g.keys*W*.9*dt,10,W-10);
+  g.sx+=(g.tx-g.sx)*Math.min(1,dt*10);
+  const c=cx(g.d,P),hw=W*P.width/2;g.off=Math.abs(g.sx-c)>hw-10;if(g.off)g.wallT+=dt;
+  g.flash=Math.max(0,g.flash-dt*3);g.hurt=Math.max(0,g.hurt-dt*2.5);g.press=Math.max(0,g.press-dt*5);if(g.slow>0)g.slow=Math.max(0,g.slow-dt);
+  // firefly
+  if(!g.fly){g.wait-=dt;if(g.wait<=0&&g.t<RUN_SEC-1.6)spawnFly()}
+  else{const o=g.fly;o.u+=dt*(g.slow>0?.55:1)/o.tr;placeFly(o);
+    if(o.u>=1){g.fly=null;g.wait=P.gap;const ex=clamp(o.x,24,W-24);
+      if(o.isT){g.misses++;slip(ex,o.y)}else{g.ignored++;g.combo++;g.score+=10;fx(ex,o.y,'ign');plinkIgnore()}}}
+  // power-ups: steer into them
+  // river items: life jackets (always there, harder to reach as you level), spikes, and rarer power-ups
+  const late=g.t>=RUN_SEC-3,front=g.d+PH;
+  // life jackets come in long trails that weave with the river and hug the inside of bends
+  while(!late&&g.nextJk<=front){const w=g.nextJk;g.pus.push({w,off:trail(w),k:'jacket',got:0,chk:0,chain:g.chainId,last:g.chainLeft===1});
+    g.chainLeft--;if(g.chainLeft<=0){g.chainId++;g.chainLeft=rint(P.jkLen);g.nextJk+=P.jkSp+rnd(P.jkGap);g.phase=Math.random()*6}else g.nextJk+=P.jkSp}
+  // spikes and the rare power-up sit away from the jacket trail
+  const add=(k)=>{let w=front;while(g.pus.some(q=>q.k!=='jacket'&&Math.abs(q.w-w)<90))w+=90;const tr=trail(w),side=tr>0?-1:1;g.pus.push({w,off:clamp(tr+side*(.5+Math.random()*.3),-.8,.8),k,got:0,chk:0})};
+  g.hzT-=dt;if(g.hzT<=0&&!late){g.hzT=P.hz*(.75+Math.random()*.5);add('spike')}
+  g.puT-=dt;if(g.puT<=0&&!late){g.puT=P.pu*(.85+Math.random()*.4);add(PUS[Math.floor(Math.random()*PUS.length)].k)}
+  for(const p of g.pus){if(!p.chk&&p.w<=g.d){p.chk=1;const px=cx(p.w,P)+p.off*hw,dx=Math.abs(g.sx-px);
+    if(p.k==='jacket'){g.jkSeen++;if(dx<P.jkR){p.got=1;getJacket(px)}else g.chainBroken[p.chain]=1;
+      if(p.last&&!g.chainBroken[p.chain]){g.score+=30;g.chains++;chime();txt(g.sx,PH-110,'Full trail +30','#ffd166')}}
+    else if(p.k==='spike'){if(dx<24){p.got=1;hitSpike(px)}}
+    else{g.puSeen++;if(dx<32){p.got=1;applyPU(p.k,px)}}}}
+  g.pus=g.pus.filter(p=>!p.got&&p.w>g.d-60);
+  for(const f of g.fx)f.t+=dt;g.fx=g.fx.filter(f=>f.t<f.life);
+  drawScene(g);
+  if(g.t>=RUN_SEC){endRun();return}
+  raf=requestAnimationFrame(step)}
+function loop(){if(!raf){g.last=performance.now();raf=requestAnimationFrame(step)}}
+
+const steerIds=new Set();
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const steerTo=x=>{g.tx=clamp((x-18)/(SW-36),0,1)*W};
+cv.addEventListener('pointerdown',e=>{if(!g||g.paused)return;const[x,y]=pos(e);if(y<PH)return;e.preventDefault();
+  if(x>=W-TW-4){press();return}
+  steerIds.add(e.pointerId);steerTo(x);try{cv.setPointerCapture(e.pointerId)}catch(err){}});
+cv.addEventListener('pointermove',e=>{if(g&&steerIds.has(e.pointerId))steerTo(pos(e)[0])});
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t,e=>steerIds.delete(e.pointerId)));
+const held={l:0,r:0};
+addEventListener('keydown',e=>{if(!g)return;const k=e.key.toLowerCase();
+  if(k===' '||k==='enter'||k==='j'){e.preventDefault();if(!e.repeat)press();return}
+  if(k==='arrowleft'||k==='a'){held.l=1;e.preventDefault()}if(k==='arrowright'||k==='d'){held.r=1;e.preventDefault()}if(k==='escape'||k==='p')pause();g.keys=held.r-held.l});
+addEventListener('keyup',e=>{if(!g)return;const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')held.l=0;if(k==='arrowright'||k==='d')held.r=0;g.keys=held.r-held.l});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+function pause(){if(!g||g.paused)return;g.paused=true;show(`<div class="panel"><h2>Paused</h2><p>Take a breath. The run picks up where you left off.</p><button class="big" id="res">Resume</button><br><button class="ghost" id="quit">End session</button></div>`);
+  $('#res').onclick=()=>{hide();g.paused=false;loop()};$('#quit').onclick=()=>{g=null;sess=null;home()}}
+
+function show(h){ov.innerHTML=h;ov.hidden=false;const b=ov.querySelector('button');if(b)b.focus()}
+function hide(){ov.hidden=true}
+
+function home(){refresh();const P=params(st.level),done=st.hist.some(h=>h.date===key(new Date()));
+  show(`<div class="panel"><h2>${done?'Nice, you trained today':'Ready to focus?'}</h2>
+  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets as they weave through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li>Keyboard: ← → to steer, Space to tap.</li></ul>
+  <p>Level ${st.level}${P.sim?' · decoys look more alike now':''}</p>
+  <button class="big" id="go">${done?'Play another session':'Start session'}</button></div>`);
+  $('#go').onclick=()=>{sess={runs:[]};preRun(1)}}
+
+function preRun(n){const T={c:Math.floor(Math.random()*4),s:Math.floor(Math.random()*4)};
+  show(`<div class="panel"><h2>Run ${n} of ${RUNS}</h2><p>Your firefly this run:</p><div class="tgt">${svgShape(T.c,T.s,30)} ${COL[T.c][0]} ${SHP[T.s]}</div><p>Hit TAP only when it's on screen. Keep steering for life jackets.</p><button class="big" id="go">Go</button></div>`);
+  $('#go').onclick=()=>{audio();hide();held.l=held.r=0;const P=params(st.level);
+    g={run:n,t:0,d:0,sx:W/2,tx:W/2,keys:0,fly:null,pus:[],fx:[],hits:0,misses:0,falses:0,stray:0,ignored:0,combo:0,score:0,flash:0,press:0,shield:0,slow:0,hurt:0,wait:.8,puT:9,puSeen:0,puGot:0,nextJk:0,chainLeft:0,chainId:0,chainBroken:{},chains:0,phase:Math.random()*6,jkSeen:0,jkGot:0,hzT:3,spikes:0,wallT:0,P,target:T,off:false,paused:false};
+    g.sx=g.tx=cx(0,P);g.chainLeft=rint(P.jkLen);g.nextJk=180;loop()}}
+
+function endRun(){const r=g;g=null;const slips=r.falses+r.stray,tot=r.hits+r.misses+slips+r.ignored,acc=tot?(r.hits+r.ignored)/tot:1;
+  const water=clamp(1-r.wallT/RUN_SEC,0,1),pick=r.jkSeen?r.jkGot/r.jkSeen:1,steer=clamp(.55*water+.45*pick-Math.min(.3,r.spikes*.05),0,1);
+  let ch=0;if(acc>=.8&&steer>=.75)ch=1;else if(acc<.6||steer<.55)ch=-1;
+  st.level=clamp(st.level+ch,1,MAXL);const t=key(new Date());if(!st.days.includes(t))st.days.push(t);st.days=st.days.slice(-120);save();
+  sess.runs.push({acc,steer,score:r.score});refresh();
+  const msg=ch>0?'Great run. It gets a bit harder next time.':ch<0?'That was a lot. Easing off a little.':'Right in the sweet spot. Holding steady.';
+  const last=r.run>=RUNS;
+  show(`<div class="panel"><h2>${r.score} points</h2>
+  <div class="stats"><div><b>${r.hits}</b><span>caught</span></div><div><b>${r.ignored}</b><span>decoys ignored</span></div><div><b>${r.misses}</b><span>missed</span></div><div><b>${slips}</b><span>wrong taps</span></div></div>
+  <p>Focus ${Math.round(acc*100)}% · On the water ${Math.round(water*100)}%</p><p>Life jackets ${r.jkGot} of ${r.jkSeen} · Full trails ${r.chains} · Spikes hit ${r.spikes}</p><p>${msg}</p>
+  <button class="big" id="go">${last?'Finish session':'Next run'}</button>${last?'':'<br><button class="ghost" id="quit">Stop here</button>'}</div>`);
+  $('#go').onclick=()=>last?finish():preRun(r.run+1);
+  if(!last)$('#quit').onclick=finish}
+
+function finish(){if(sess&&sess.runs.length){const n=sess.runs.length,a=sess.runs.reduce((s,x)=>s+x.acc,0)/n,b=sess.runs.reduce((s,x)=>s+x.steer,0)/n,sc=sess.runs.reduce((s,x)=>s+x.score,0);
+    st.hist.push({date:key(new Date()),level:st.level,acc:a,steer:b,score:sc,runs:n});st.hist=st.hist.slice(-60);save()}
+  sess=null;home()}
+
+function refresh(){$('#cLvl').textContent=st.level;$('#cStk').textContent=streak();
+  const h=st.hist.slice(-14).reverse();
+  $('#hist').innerHTML=h.length?h.map(x=>{const d=new Date(x.date+'T12:00:00');const lab=d.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return `<div class="row"><span>${lab}</span><div class="bar" title="Level ${x.level}"><i style="width:${Math.max(4,x.level/MAXL*100)}%"></i></div><span>Lv ${x.level} · ${Math.round(x.acc*100)}%</span></div>`}).join('')
+    :'<p class="empty">Finish a session and your level and focus score show up here, one row per session.</p>'}
+
+$('#reset').onclick=e=>{if(!confirmReset){confirmReset=true;e.target.textContent='Tap again to erase everything';return}
+  st={level:1,hist:[],days:[],sound:st.sound};save();confirmReset=false;e.target.textContent='Progress reset';if(!g)home()};
+
+if(st.sound===undefined)st.sound=true;
+const sndBtn=$('#snd');const sndLabel=()=>{sndBtn.textContent=st.sound?'Sound on':'Sound off'};sndLabel();
+sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}};
+size();drawScene(idle);home();
+}
+
+</script>
+</body>
+</html>
