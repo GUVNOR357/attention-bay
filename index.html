@@ -37,6 +37,9 @@ button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
 .stagewrap{background:var(--night);padding:14px max(4vw,10px) 24px}
 .stage{position:relative;max-width:760px;margin:0 auto;height:min(74vh,660px);min-height:440px;border-radius:20px;overflow:hidden;box-shadow:0 20px 50px #0007}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.pz{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#0b0920b8;color:#fff;display:flex;align-items:center;justify-content:center;z-index:3;padding:0}
+.pz[hidden]{display:none}
+.pz:active{background:#2a2650}
 #ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:#0b0920c4;color:#f3efff;backdrop-filter:blur(3px)}
 #ov[hidden]{display:none}
 .panel{max-width:430px;width:100%;text-align:center}
@@ -75,6 +78,7 @@ button.chip{color:inherit;min-height:34px}
 
 <div class="stagewrap"><div class="stage">
   <canvas id="cv" aria-label="Game area: steer the boat for power-ups and press TAP when your firefly crosses"></canvas>
+  <button class="pz" id="pz" type="button" aria-label="Pause" hidden><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="10" y="1" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button>
   <div id="ov"></div>
 </div></div>
 
@@ -288,26 +292,30 @@ addEventListener('keydown',e=>{if(!g)return;const k=e.key.toLowerCase();
 addEventListener('keyup',e=>{if(!g)return;const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')held.l=0;if(k==='arrowright'||k==='d')held.r=0;g.keys=held.r-held.l});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
-function pause(){if(!g||g.paused)return;g.paused=true;show(`<div class="panel"><h2>Paused</h2><p>Take a breath. The run picks up where you left off.</p><button class="big" id="res">Resume</button><br><button class="ghost" id="quit">End session</button></div>`);
-  $('#res').onclick=()=>{hide();g.paused=false;loop()};$('#quit').onclick=()=>{g=null;sess=null;home()}}
+function pause(){if(!g||g.paused)return;g.paused=true;pausePanel()}
+function pausePanel(){show(`<div class="panel"><h2>Paused</h2><p>Take a breath. The run picks up where you left off.</p><button class="big" id="res">Resume</button><br><button class="ghost" id="psnd">${st.sound?'Sound: on':'Sound: off'}</button> <button class="ghost" id="quit">End session</button></div>`);
+  $('#res').onclick=()=>{hide();g.paused=false;loop()};
+  $('#psnd').onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.2,.15)}pausePanel()};
+  $('#quit').onclick=()=>{g=null;sess=null;$('#pz').hidden=true;home()}}
+$('#pz').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();pause()});$('#pz').addEventListener('click',pause);
 
 function show(h){ov.innerHTML=h;ov.hidden=false;const b=ov.querySelector('button');if(b)b.focus()}
 function hide(){ov.hidden=true}
 
 function home(){refresh();const P=params(st.level),done=st.hist.some(h=>h.date===key(new Date()));
   show(`<div class="panel"><h2>${done?'Nice, you trained today':'Ready to focus?'}</h2>
-  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets as they weave through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li>Keyboard: ← → to steer, Space to tap.</li></ul>
+  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets as they weave through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li>Keyboard: ← → to steer, Space to tap, P to pause.</li></ul>
   <p>Level ${st.level}${P.sim?' · decoys look more alike now':''}</p>
   <button class="big" id="go">${done?'Play another session':'Start session'}</button></div>`);
   $('#go').onclick=()=>{sess={runs:[]};preRun(1)}}
 
 function preRun(n){const T={c:Math.floor(Math.random()*4),s:Math.floor(Math.random()*4)};
   show(`<div class="panel"><h2>Run ${n} of ${RUNS}</h2><p>Your firefly this run:</p><div class="tgt">${svgShape(T.c,T.s,30)} ${COL[T.c][0]} ${SHP[T.s]}</div><p>Hit TAP only when it's on screen. Keep steering for life jackets.</p><button class="big" id="go">Go</button></div>`);
-  $('#go').onclick=()=>{audio();hide();held.l=held.r=0;const P=params(st.level);
+  $('#go').onclick=()=>{audio();hide();$('#pz').hidden=false;held.l=held.r=0;const P=params(st.level);
     g={run:n,t:0,d:0,sx:W/2,tx:W/2,keys:0,fly:null,pus:[],fx:[],hits:0,misses:0,falses:0,stray:0,ignored:0,combo:0,score:0,flash:0,press:0,shield:0,slow:0,hurt:0,wait:.8,puT:9,puSeen:0,puGot:0,nextJk:0,chainLeft:0,chainId:0,chainBroken:{},chains:0,phase:Math.random()*6,jkSeen:0,jkGot:0,hzT:3,spikes:0,wallT:0,P,target:T,off:false,paused:false};
     g.sx=g.tx=cx(0,P);g.chainLeft=rint(P.jkLen);g.spikeAt=trailSpikes(g.chainLeft);g.nextJk=180;loop()}}
 
-function endRun(){const r=g;g=null;const slips=r.falses+r.stray,tot=r.hits+r.misses+slips+r.ignored,acc=tot?(r.hits+r.ignored)/tot:1;
+function endRun(){const r=g;g=null;$('#pz').hidden=true;const slips=r.falses+r.stray,tot=r.hits+r.misses+slips+r.ignored,acc=tot?(r.hits+r.ignored)/tot:1;
   const water=clamp(1-r.wallT/RUN_SEC,0,1),pick=r.jkSeen?r.jkGot/r.jkSeen:1,steer=clamp(.55*water+.45*pick-Math.min(.3,r.spikes*.05),0,1);
   let ch=0;if(acc>=.8&&steer>=.75)ch=1;else if(acc<.6||steer<.55)ch=-1;
   st.level=clamp(st.level+ch,1,MAXL);const t=key(new Date());if(!st.days.includes(t))st.days.push(t);st.days=st.days.slice(-120);save();

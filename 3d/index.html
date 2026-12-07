@@ -58,6 +58,9 @@ button.chip{min-height:34px}
 .stage.lefty .ctrl{flex-direction:row-reverse}
 .stage.tilt .ctrl{display:none}
 .stage.tilt .view{cursor:pointer;touch-action:none}
+.pz{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#0b0920b8;color:#fff;display:flex;align-items:center;justify-content:center;z-index:3;padding:0}
+.pz[hidden]{display:none}
+.pz:active{background:#2a2650}
 .thint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:13px;color:#e8e4ff;background:#0b0920b0;border-radius:99px;padding:6px 14px;pointer-events:none;white-space:nowrap}
 .thint[hidden]{display:none}
 .set{text-align:left;background:#ffffff10;border-radius:14px;padding:6px 14px;margin:12px 0}
@@ -106,6 +109,7 @@ button.chip{min-height:34px}
     <div class="hud"><b id="hRun"></b><span class="cb" id="hCombo"></span><span class="sh" id="hShield"></span><span class="sl" id="hSlow"></span></div>
     <div class="tbox" id="tbox" hidden>tap for <span id="tIcon"></span></div>
     <div id="pops"></div>
+    <button class="pz" id="pz" type="button" aria-label="Pause" hidden><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="10" y="1" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button>
     <div class="thint" id="thint" hidden>Tilt to steer · tap anywhere</div>
   </div>
   <div class="ctrl">
@@ -366,22 +370,28 @@ function svgShape(c,s,z){const col=COL[c][2],h=z/2;let el;
   return `<svg width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" fill="${col}" aria-hidden="true">${el}</svg>`}
 function show(h){ov.innerHTML=h;ov.hidden=false;const b=ov.querySelector('button');if(b)b.focus()}
 function hide(){ov.hidden=true}
-function pause(){if(!g||g.paused)return;g.paused=true;show(`<div class="panel"><h2>Paused</h2><p>Take a breath. The run picks up where you left off.</p><button class="big" id="res">Resume</button><br><button class="ghost" id="quit">End session</button></div>`);
-  $('#res').onclick=()=>{hide();g.paused=false};$('#quit').onclick=()=>{clearWorld();g=null;sess=null;$('#tbox').hidden=true;home()}}
-function settings(){if(g)return;const S=st.set,seg=(k,opts)=>`<span class="seg">${opts.map(([v,l])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k])===String(v)}">${l}</button>`).join('')}</span>`;
+function pause(){if(!g||g.paused)return;g.paused=true;pausePanel()}
+function pausePanel(note){show(`<div class="panel"><h2>Paused</h2><p>${note||'Take a breath. The run picks up where you left off.'}</p><button class="big" id="res">Resume</button><br><button class="ghost" id="pset">Settings</button> <button class="ghost" id="quit">End session</button></div>`);
+  $('#res').onclick=resume;$('#pset').onclick=settings;
+  $('#quit').onclick=()=>{clearWorld();g=null;sess=null;$('#tbox').hidden=true;$('#pz').hidden=true;home()}}
+// resuming re-applies any settings changed while paused; Resume is a tap, so iPhone can ask for tilt access here
+async function resume(){const ok=await startTilt();if(!ok){tiltOn=false;if(st.set.mode==='tilt'){pausePanel("Tilt isn't available on this page, so you'll keep using the steering strip.");$('#res').onclick=()=>{applyLayout();hide();g.paused=false};return}}
+  if(tiltOn)tiltZero=tiltRaw;applyLayout();hide();g.paused=false;if(tiltOn){$('#thint').hidden=false;setTimeout(()=>{$('#thint').hidden=true},2500)}}
+$('#pz').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();pause()});$('#pz').addEventListener('click',pause);
+function settings(){if(g&&!g.paused)pause();const S=st.set,seg=(k,opts)=>`<span class="seg">${opts.map(([v,l])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k])===String(v)}">${l}</button>`).join('')}</span>`;
   show(`<div class="panel"><h2>Settings</h2><div class="set">
   <div class="r"><span>Steering<small>Tilt works once the game has its own site</small></span>${seg('mode',[['slide','Slide'],['tilt','Tilt']])}</div>
   <div class="r"><span>Slide style<small>Relative moves from where your thumb lands</small></span>${seg('rel',[['true','Relative'],['false','Exact']])}</div>
   <div class="r"><label for="sens">Sensitivity</label><input type="range" id="sens" min="1" max="10" step="1" value="${S.sens}"></div>
   <div class="r"><span>Left-handed<small>TAP on the left, steering on the right</small></span>${seg('lefty',[['false','Off'],['true','On']])}</div>
   <div class="r"><span>Decoys always differ in shape<small>Helpful if colors are hard to tell apart</small></span>${seg('shapeOnly',[['false','Off'],['true','On']])}</div>
-  </div><button class="big" id="done">Done</button></div>`);
+  </div><button class="big" id="done">${g?'Back':'Done'}</button></div>`);
   ov.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;S[k]=k==='mode'?v:v==='true';save();applyLayout();settings()});
-  $('#sens').oninput=e=>{S.sens=+e.target.value;save()};$('#done').onclick=home}
+  $('#sens').oninput=e=>{S.sens=+e.target.value;save()};$('#done').onclick=()=>g?pausePanel('Settings saved. Resume when you’re ready.'):home()}
 $('#gear').onclick=settings;
 function home(){refresh();applyLayout();$('#tbox').hidden=true;const P=params(st.level),done=st.hist.some(h=>h.date===key(new Date()));
   show(`<div class="panel"><h2>${done?'Nice, you trained today':'Ready to focus?'}</h2>
-  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li>Keyboard: ← → to steer, Space to tap. Change controls in Settings.</li></ul>
+  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li>Keyboard: ← → to steer, Space to tap, P to pause. Change controls in Settings, even mid-run.</li></ul>
   <p>3D level ${st.level}${P.sim?' · decoys look more alike now':''}</p>
   <button class="big" id="go">${done?'Play another session':'Start session'}</button></div>`);
   $('#go').onclick=()=>{sess={runs:[]};preRun(1)}}
@@ -390,11 +400,11 @@ function preRun(n){const T={c:Math.floor(Math.random()*4),s:Math.floor(Math.rand
   $('#go').onclick=async()=>{audio();const ok=await startTilt();
     if(!ok){tiltOn=false;show(`<div class="panel"><h2>Tilt isn't available here</h2><p>This page can't read your phone's tilt, so this run uses the steering strip. Tilt works once the game is on its own site.</p><button class="big" id="go2">Play with the strip</button></div>`);$('#go2').onclick=()=>begin(n,T);return}
     begin(n,T)}}
-function begin(n,T){hide();held.l=held.r=0;const P=params(st.level),start=idleD;
+function begin(n,T){hide();$('#pz').hidden=false;held.l=held.r=0;const P=params(st.level),start=idleD;
     g={run:n,t:0,d:start,sx:X(start,P),tx:X(start,P),keys:0,fly:null,items:[],hits:0,misses:0,falses:0,stray:0,ignored:0,combo:0,score:0,flash:0,shield:0,slow:0,hurt:0,wait:.8,puT:9,puSeen:0,puGot:0,
       nextJk:start+14,chainLeft:rint(P.jkLen),spikeAt:new Set(),chainId:0,chainBroken:{},chains:0,phase:Math.random()*6,jkSeen:0,jkGot:0,hzT:3,spikes:0,wallT:0,P,target:T,off:false,paused:false,camX};
     g.spikeAt=trailSpikes(g.chainLeft);$('#tIcon').innerHTML=svgShape(T.c,T.s,22);$('#tbox').hidden=false;applyLayout();if(tiltOn){tiltZero=tiltRaw;$('#thint').hidden=false;setTimeout(()=>{$('#thint').hidden=true},3500)}}
-function endRun(){const r=g;clearWorld();idleD=r.d;g=null;$('#tbox').hidden=true;$('#thint').hidden=true;
+function endRun(){const r=g;clearWorld();idleD=r.d;g=null;$('#pz').hidden=true;$('#tbox').hidden=true;$('#thint').hidden=true;
   const slips=r.falses+r.stray,tot=r.hits+r.misses+slips+r.ignored,acc=tot?(r.hits+r.ignored)/tot:1;
   const water=clamp(1-r.wallT/RUN_SEC,0,1),pick=r.jkSeen?r.jkGot/r.jkSeen:1,steer=clamp(.55*water+.45*pick-Math.min(.3,r.spikes*.05),0,1);
   let ch=0;if(acc>=.8&&steer>=.75)ch=1;else if(acc<.6||steer<.55)ch=-1;
