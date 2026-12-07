@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention Bay Beta V1</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Attention Bay Beta V1">
+<meta name="theme-color" content="#14102e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, encouraging, game-first. IDEA: the same lantern boat and fireflies, now in a 3D night river.
+   PICTURE: the playable 3D river. COLOUR/TYPE: deep indigo night, amber light; Lexend.
+   LAYOUT: small header, game stage with HUD and two-thumb controls, then progress. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ff,#0e0c1f);--ink:light-dark(#17142e,#ece9ff);--soft:light-dark(#5b5680,#a7a2cc);--card:light-dark(#fff,#18152f);--line:light-dark(#e2def5,#2a2650);--night:#14102e;--amber:#ffb627}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Lexend,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.08;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--night);color:#f3efff;padding:18px max(4vw,14px) 0}
+.top .in{max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.top h1{font-size:clamp(26px,5vw,36px);font-weight:700}
+.top h1 span{color:var(--amber)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#ffffff14;border:1px solid #ffffff22;border-radius:99px;padding:5px 12px;font-size:14px;white-space:nowrap;color:inherit}
+button.chip{min-height:34px}
+.chip b{color:var(--amber)}
+.stagewrap{background:var(--night);padding:14px max(4vw,10px) 24px}
+.stage{position:relative;max-width:760px;margin:0 auto;height:min(76vh,680px);min-height:460px;border-radius:20px;overflow:hidden;box-shadow:0 20px 50px #0007;display:flex;flex-direction:column;background:#0b0920}
+.view{position:relative;flex:1}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bar{position:absolute;left:0;right:0;top:0;height:6px;background:#00000055}.bar i{display:block;height:100%;width:100%;background:var(--amber);transform-origin:left}
+.hud{position:absolute;left:14px;top:18px;display:grid;gap:2px;color:#fff;text-shadow:0 2px 6px #000a;pointer-events:none}
+.hud b{font-weight:600;font-size:14px}
+.hud .cb{color:#ffd166;font-weight:700;font-size:18px}.hud .sh{color:#7aa8ff;font-size:13px;font-weight:600}.hud .sl{color:#e8f0ff;font-size:13px;font-weight:600}
+.tbox{position:absolute;right:14px;top:16px;background:#0b0920b0;border-radius:12px;padding:6px 10px;display:flex;align-items:center;gap:8px;color:#d6d1f5;font-size:12px}
+.tbox[hidden]{display:none}
+#pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:18px;text-shadow:0 2px 6px #000c;white-space:nowrap;animation:up .85s ease-out forwards}
+@keyframes up{to{transform:translate(-50%,-170%);opacity:0}}
+.ctrl{height:clamp(96px,17vh,124px);display:flex;gap:10px;padding:10px;background:#0a0818}
+.steer{position:relative;flex:1;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.steer .track{position:absolute;left:22px;right:22px;top:calc(50% - 10px);height:6px;background:#ffffff1c;border-radius:9px}
+.knob{position:absolute;top:calc(50% - 23px);width:32px;height:32px;margin-left:-16px;border-radius:50%;background:var(--amber);box-shadow:0 0 18px #ffb62788}
+.steer span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:13px;color:#a7a2cc}
+.tap{width:clamp(104px,30%,190px);border:0;border-radius:16px;background:var(--amber);color:#1b1200;font-weight:700;font-size:24px;touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .08s,background .08s}
+.tap.dn{transform:translateY(3px);background:#ffe08a}
+.stage.lefty .ctrl{flex-direction:row-reverse}
+.stage.tilt .ctrl{display:none}
+.stage.tilt .view{cursor:pointer;touch-action:none}
+.pz{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#0b0920b8;color:#fff;display:flex;align-items:center;justify-content:center;z-index:3;padding:0}
+.pz[hidden]{display:none}
+.pz:active{background:#2a2650}
+.flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 35%,#fff3c4cc,#ffb62733 45%,transparent 75%);opacity:0;z-index:2}
+.flash.on{animation:fl 1s ease-out}
+@keyframes fl{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+.swc{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);background:#0b0920d9;border:2px solid var(--amber);color:#fff;border-radius:16px;padding:12px 18px;display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;z-index:3;pointer-events:none;opacity:0}
+.swc.on{animation:sw 1.6s ease-out forwards}
+@keyframes sw{0%{opacity:0;transform:translate(-50%,-40%) scale(.9)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+.tbox.pulse{animation:tp .9s ease-out 2}
+@keyframes tp{50%{transform:scale(1.18);background:#ffb62755}}
+.bells{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.thint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:13px;color:#e8e4ff;background:#0b0920b0;border-radius:99px;padding:6px 14px;pointer-events:none;white-space:nowrap}
+.thint[hidden]{display:none}
+.set{text-align:left;background:#ffffff10;border-radius:14px;padding:6px 14px;margin:12px 0}
+.set .r{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ffffff1a}
+.set .r:last-child{border-bottom:0}
+.seg{display:inline-flex;background:#00000040;border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:#d6d1f5;border-radius:8px;padding:8px 12px;min-height:40px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--amber);color:#1b1200;font-weight:600}
+.set input[type=range]{width:120px;accent-color:#ffb627}
+.set small{display:block;color:#a7a2cc;font-size:13px}
+#ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:#0b0920c4;color:#f3efff;backdrop-filter:blur(3px);z-index:5}
+#ov[hidden]{display:none}
+.panel{max-width:430px;width:100%;text-align:center}
+.panel h2{font-size:clamp(26px,5vw,34px);margin-bottom:10px}
+.panel p{margin:8px 0;color:#d6d1f5}
+.big{background:var(--amber);color:#1b1200;border:0;border-radius:14px;padding:14px 26px;font-weight:700;font-size:18px;min-height:52px;margin-top:14px}
+.ghost{background:transparent;color:#d6d1f5;border:1px solid #ffffff40;border-radius:14px;padding:10px 18px;min-height:44px;margin-top:10px}
+.tgt{display:inline-flex;align-items:center;gap:10px;background:#ffffff12;border-radius:14px;padding:10px 16px;margin:8px 0;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px;margin:14px 0}
+.stats div{background:#ffffff10;border-radius:12px;padding:10px 4px}
+.stats b{display:block;font-size:24px;color:var(--amber)}
+.stats span{font-size:13px;color:#c9c3ee}
+.tips{text-align:left;font-size:15px;color:#d6d1f5;padding-left:20px;margin:10px 0}
+.tips li{margin:4px 0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:760px;margin:0 auto}
+.band h2{font-size:clamp(22px,3.4vw,28px);margin-bottom:12px}
+.hist{display:grid;gap:8px;margin-top:6px}
+.row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px}
+.row .bar2{height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+.row .bar2 i{display:block;height:100%;background:linear-gradient(90deg,#ff9f1c,var(--amber));border-radius:99px}
+.row span:last-child{text-align:right;white-space:nowrap;color:var(--soft)}
+.empty{color:var(--soft)}
+.note{font-size:13px;color:var(--soft);margin-top:24px;border-top:1px solid var(--line);padding-top:14px}
+.reset{background:none;border:0;color:var(--soft);text-decoration:underline;padding:8px 0;min-height:44px;font-size:14px}
+</style>
+<header class="top"><div class="in">
+  <h1><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><rect width="34" height="34" rx="8" fill="#fff"/><polygon points="17,5 29,28 5,28" fill="#e11d2e"/><polygon points="17,13.3 22.4,23.6 11.6,23.6" fill="#fff"/></svg>Attention Bay <span>Beta V1</span></h1>
+  <div class="chips"><span class="chip">Level <b id="cLvl">1</b></span><span class="chip">Streak <b id="cStk">0</b> days</span><button class="chip" id="snd" type="button">Sound on</button><button class="chip" id="gear" type="button">Settings</button></div>
+</div></header>
+
+<div class="stagewrap"><div class="stage" id="stage">
+  <div class="view" id="view">
+    <canvas id="cv" aria-label="3D river: steer the boat through life jackets and press TAP when your firefly crosses"></canvas>
+    <div class="bar"><i id="tbar"></i></div>
+    <div class="hud"><b id="hRun"></b><span class="cb" id="hCombo"></span><span class="sh" id="hShield"></span><span class="sl" id="hSlow"></span></div>
+    <div class="tbox" id="tbox" hidden>tap for <span id="tIcon"></span></div>
+    <div id="pops"></div>
+    <button class="pz" id="pz" type="button" aria-label="Pause" hidden><svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="10" y="1" width="5" height="16" rx="1.5" fill="currentColor"/></svg></button>
+    <div class="flash" id="flash"></div><div class="swc" id="swc"></div>
+    <div class="thint" id="thint" hidden>Tilt to steer · tap anywhere</div>
+  </div>
+  <div class="ctrl">
+    <div class="steer" id="steer"><div class="track"></div><div class="knob" id="knob"></div><span>drag to steer</span></div>
+    <button class="tap" id="tap" type="button">TAP</button>
+  </div>
+  <div id="ov"><div class="panel"><h2>Loading the river…</h2></div></div>
+</div></div>
+
+<section class="band"><div class="wrap">
+  <h2>Your progress in Beta V1</h2>
+  <div id="hist" class="hist"></div>
+  <p class="note">A free practice tool, not a medical treatment. Beta V1 adds rule switches and listening runs, and keeps its own level and history, saved only in this browser.
+  <br><button class="reset" id="reset" type="button">Reset my Beta V1 progress</button></p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+if(!window.THREE){$('#ov').innerHTML='<div class="panel"><h2>Couldn’t load the 3D engine</h2><p>Check your connection and reload the page.</p></div>'}
+else{
+const ov=$('#ov'),view=$('#view'),cv=$('#cv'),tapBtn=$('#tap'),steerEl=$('#steer'),knob=$('#knob');
+const COL=[['amber',0xffb627,'#ffb627'],['teal',0x2ec4b6,'#2ec4b6'],['coral',0xff6f59,'#ff6f59'],['violet',0xb3a6ff,'#b3a6ff']];
+const SHP=['orb','pyramid','cube','diamond'];
+const PUS=[{k:'shield',col:0x7aa8ff,css:'#7aa8ff',label:'Shield'},{k:'slow',col:0xe8f0ff,css:'#e8f0ff',label:'Slow time'}];
+const RUN_SEC=60,RUNS=5,MAXL=30,KEY='attentionbaybeta1';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const rnd=a=>a[0]+Math.random()*(a[1]-a[0]),rint=a=>Math.max(2,Math.round(rnd(a)));
+function trailSpikes(len){const L=st.level,n=L<3?0:L<8?1:L<16?(Math.random()<.5?1:2):2,set=new Set();let k=0;
+  while(set.size<n&&k++<25){const i=2+Math.floor(Math.random()*Math.max(1,len-3));if(i<len&&!set.has(i+1)&&!set.has(i-1))set.add(i)}return set}
+let st=load(),g=null,sess=null,confirmReset=false;
+const DEF={mode:'slide',lefty:false,sens:6,rel:true,shapeOnly:false};
+st.set=Object.assign({},DEF,st.set||{});
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.level)return s}catch(e){}return{level:1,hist:[],days:[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function streak(){const set=new Set(st.days);const d=new Date();if(!set.has(key(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(key(d))){n++;d.setDate(d.getDate()-1)}return n}
+// same tuning as the 2D game, in metres: speed m/s, hw = river half-width, amp = how far bends swing
+function params(L){const t=(L-1)/(MAXL-1),m=1/17.6;return{speed:(110+t*210)*m*.8,hw:(.58-t*.32)*7.5,amp:4+t*2.5,curve:.9+t*1.1,travel:1.0-t*.6,gap:.9-t*.55,tp:.45,pu:17-t*2,
+  jkSp:(58+t*14)*m,jkLen:[8-t*4,11-t*5],jkGap:[(70+t*200)*m,(150+t*300)*m],jkOff:.3+t*.5,jkWeave:.06*(1+t*1.4),jkR:(42-t*18)/22,hz:4.6-t*2.6,sim:L<8?0:L<16?1:2}}
+const span=P=>P.amp+P.hw+.6;
+function X(p,P){const f=P.curve;return P.amp*(.5*Math.sin(p*.04*f+.5)+.3*Math.sin(p*.09*f+2.1)+.2*Math.sin(p*.18*f+4))}
+
+// ---------- sound ----------
+let ac=null;
+function audio(){if(!st.sound)return;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
+function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
+const SCALE=[0,2,4,7,9,12,14,16,19,21,24];
+function plinkHit(){const f=660*2**(SCALE[Math.min(g.combo,10)]/12);tone(f,.4,.28);tone(f*2,.2,.08);tone(f*3,.12,.03)}
+function plinkIgnore(){tone(990*2**(SCALE[Math.min(g.combo,10)]/12),.2,.12)}
+function chime(){[0,4,7,12].forEach((n,i)=>tone(784*2**(n/12),.28,.14,'sine',i*.06))}
+function bonk(){tone(150,.22,.2,'triangle')}
+// listening runs: a high bell means tap, a low bell means hold back; the two pitches move closer as you level up
+function bellPair(L){const t=(L-1)/(MAXL-1),hi=1318.5,ratio=3.4-t*1.9;return[hi,hi/ratio]}
+function bell(f){tone(f,1.1,.26);tone(f*2.76,.5,.07);tone(f*5.4,.25,.03)}
+function dingDong(){tone(988,.35,.2);tone(740,.5,.2,'sine',.22)}
+
+// ---------- 3D scene ----------
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));
+const scene=new THREE.Scene(),NIGHT=0x0b0920;scene.background=new THREE.Color(NIGHT);scene.fog=new THREE.Fog(NIGHT,24,98);
+const cam=new THREE.PerspectiveCamera(60,1,.1,400);
+scene.add(new THREE.HemisphereLight(0x8a96ff,0x0c140f,.6));
+const moon=new THREE.DirectionalLight(0xc6ceff,.55);moon.position.set(-6,12,5);scene.add(moon);
+function resize(){const r=view.getBoundingClientRect();if(!r.width)return;renderer.setSize(r.width,r.height,false);cam.aspect=r.width/Math.max(1,r.height);cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(view);
+
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new THREE.CanvasTexture(c)}
+const GLOW=canvasTex(64,64,x=>{const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.3,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64)});
+const glowMat=col=>new THREE.SpriteMaterial({map:GLOW,color:col,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+const WATER=canvasTex(128,256,x=>{x.fillStyle='#26397f';x.fillRect(0,0,128,256);x.strokeStyle='rgba(185,205,255,.28)';x.lineWidth=2;for(let i=0;i<28;i++){const px=Math.random()*128,py=Math.random()*256;x.beginPath();x.moveTo(px-9,py);x.lineTo(px+9,py);x.stroke()}});
+WATER.wrapS=WATER.wrapT=THREE.RepeatWrapping;
+
+// stars
+{const n=500,pos=new Float32Array(n*3);for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,e=Math.random()*1.2+.08,r=170;pos[i*3]=Math.cos(a)*Math.cos(e)*r;pos[i*3+1]=Math.sin(e)*r;pos[i*3+2]=Math.sin(a)*Math.cos(e)*r-60}
+ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.7,fog:false,transparent:true,opacity:.8}));scene.add(stars)}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:0x0f1f1b,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.set(0,-.06,-80);scene.add(ground);
+
+// river ribbon rebuilt each frame from the course function
+const N=90,Z0=12,Z1=-118;
+const rpos=new Float32Array(N*6),ruv=new Float32Array(N*4),rnorm=new Float32Array(N*6),idx=[];
+for(let i=0;i<N*2;i++)rnorm[i*3+1]=1;
+for(let i=0;i<N-1;i++){const a=i*2,b=a+1,c=a+2,d=a+3;idx.push(a,b,c,b,d,c)}
+const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(rpos,3));rg.setAttribute('uv',new THREE.BufferAttribute(ruv,2));rg.setAttribute('normal',new THREE.BufferAttribute(rnorm,3));rg.setIndex(idx);
+const river=new THREE.Mesh(rg,new THREE.MeshStandardMaterial({map:WATER,roughness:.35,metalness:.1,emissive:0x0d1640,side:THREE.DoubleSide}));river.frustumCulled=false;scene.add(river);
+const eL=new Float32Array(N*3),eR=new Float32Array(N*3);
+const mkEdge=arr=>{const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(arr,3));const l=new THREE.Line(ge,new THREE.LineBasicMaterial({color:0x6f86e0}));l.frustumCulled=false;scene.add(l);return ge};
+const geL=mkEdge(eL),geR=mkEdge(eR);
+function updRiver(d,P){for(let i=0;i<N;i++){const z=Z0+(Z1-Z0)*i/(N-1),p=d-z,c=X(p,P),k=i*6,u=i*4,e=i*3;
+  rpos[k]=c-P.hw;rpos[k+1]=0;rpos[k+2]=z;rpos[k+3]=c+P.hw;rpos[k+4]=0;rpos[k+5]=z;
+  ruv[u]=0;ruv[u+1]=p/7;ruv[u+2]=1.4;ruv[u+3]=p/7;
+  eL[e]=c-P.hw;eL[e+1]=.04;eL[e+2]=z;eR[e]=c+P.hw;eR[e+1]=.04;eR[e+2]=z}
+  rg.attributes.position.needsUpdate=true;rg.attributes.uv.needsUpdate=true;geL.attributes.position.needsUpdate=true;geR.attributes.position.needsUpdate=true}
+
+// trees along the banks, recycled as you go
+const treeGeo=new THREE.ConeGeometry(.9,2.8,7),treeMat=new THREE.MeshStandardMaterial({color:0x17402f,roughness:1});
+const trees=[];for(let i=0;i<72;i++){const m=new THREE.Mesh(treeGeo,treeMat),s=.7+Math.random()*.9;m.scale.set(s,s,s);scene.add(m);trees.push({m,w:i*1.85-12+Math.random()*1.5,side:i%2?1:-1,gap:1+Math.random()*7,s})}
+function updTrees(d,P){for(const t of trees){let z=-(t.w-d);if(z>14){t.w+=133;z=-(t.w-d);t.gap=1+Math.random()*7}t.m.position.set(X(t.w,P)+t.side*(P.hw+.9+t.gap),1.4*t.s-.06,z)}}
+
+// boat
+const boat=new THREE.Group();
+const hull=new THREE.Mesh(new THREE.SphereGeometry(.5,18,12),new THREE.MeshStandardMaterial({color:0x7a5330,roughness:.8}));hull.scale.set(1,.42,2);hull.position.y=.1;boat.add(hull);
+const pole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.95,8),new THREE.MeshStandardMaterial({color:0x3a2a1a}));pole.position.set(0,.55,.25);boat.add(pole);
+const lampMat=new THREE.MeshBasicMaterial({color:0xffd166});const lamp=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10),lampMat);lamp.position.set(0,1.08,.25);boat.add(lamp);
+const lampGlow=new THREE.Sprite(glowMat(0xffb627));lampGlow.position.copy(lamp.position);boat.add(lampGlow);
+const lampLight=new THREE.PointLight(0xffb36b,1.4,10);lampLight.position.set(0,1.2,.25);boat.add(lampLight);
+const shieldRing=new THREE.Mesh(new THREE.TorusGeometry(1.15,.05,8,44),new THREE.MeshBasicMaterial({color:0x7aa8ff,transparent:true,opacity:.85}));shieldRing.rotation.x=Math.PI/2;shieldRing.position.y=.25;boat.add(shieldRing);
+scene.add(boat);
+
+// fireflies: the same four shapes, now solid
+const FGEO=[new THREE.SphereGeometry(.45,22,16),new THREE.TetrahedronGeometry(.62),new THREE.BoxGeometry(.72,.72,.72),new THREE.OctahedronGeometry(.58)];
+const FMAT=COL.map(c=>new THREE.MeshStandardMaterial({color:c[1],emissive:c[1],emissiveIntensity:.55,roughness:.3}));
+const NMAT=new THREE.MeshStandardMaterial({color:0xf4f1ff,emissive:0xd8d2ff,emissiveIntensity:.5,roughness:.3});
+function flyMesh(c,s){const grp=new THREE.Group(),m=new THREE.Mesh(FGEO[s],c<0?NMAT:FMAT[c]);m.rotation.set(.45,0,.2);grp.add(m);const gl=new THREE.Sprite(glowMat(c<0?0xe8e4ff:COL[c][1]));gl.scale.set(2.6,2.6,1);gl.material.opacity=.6;grp.add(gl);grp.userData.body=m;scene.add(grp);return grp}
+
+// river items
+const std=(col,em,ei)=>new THREE.MeshStandardMaterial({color:col,emissive:em||0,emissiveIntensity:ei||1,roughness:.6});
+function makeJacket(){const grp=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.95,.24,1.05),std(0xff7a00,0x5a2400));grp.add(body);
+  const wm=std(0xffffff,0x444444);for(const z of [-.18,.2]){const s=new THREE.Mesh(new THREE.BoxGeometry(.97,.26,.11),wm);s.position.z=z;grp.add(s)}
+  const col=new THREE.Mesh(new THREE.BoxGeometry(.36,.27,.22),std(0x2a3f86));col.position.z=-.45;grp.add(col);
+  const gl=new THREE.Sprite(glowMat(0xff8c1a));gl.scale.set(2,2,1);gl.material.opacity=.5;gl.position.y=.3;grp.add(gl);return grp}
+function makeSpike(){const grp=new THREE.Group(),pm=std(0x9b2cf0,0x4a0a80),up=new THREE.Vector3(0,1,0);
+  grp.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.34),std(0x3b0a63,0x1a0030)));
+  const cg=new THREE.ConeGeometry(.13,.62,6);cg.translate(0,.42,0);
+  const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,1],[-1,1,-1],[1,-1,-1],[-1,-1,1],[1,1,-1],[-1,1,1]];
+  for(const d of dirs){const m=new THREE.Mesh(cg,pm);m.quaternion.setFromUnitVectors(up,new THREE.Vector3(...d).normalize());grp.add(m)}
+  const gl=new THREE.Sprite(glowMat(0xb14cff));gl.scale.set(2.4,2.4,1);gl.material.opacity=.55;grp.add(gl);return grp}
+function makeShield(){const grp=new THREE.Group();grp.add(new THREE.Mesh(new THREE.TorusGeometry(.42,.1,10,30),std(0x7aa8ff,0x2a4aa0)));grp.add(new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),std(0xcfe0ff,0x5577cc)));
+  const gl=new THREE.Sprite(glowMat(0x7aa8ff));gl.scale.set(2.4,2.4,1);grp.add(gl);return grp}
+function makeSlow(){const grp=new THREE.Group();grp.add(new THREE.Mesh(new THREE.TorusGeometry(.44,.08,10,30),std(0xe8f0ff,0x666688)));
+  const hm=std(0xe8f0ff,0x666688);const h1=new THREE.Mesh(new THREE.BoxGeometry(.06,.34,.06),hm);h1.position.y=.15;grp.add(h1);const h2=new THREE.Mesh(new THREE.BoxGeometry(.26,.06,.06),hm);h2.position.x=.11;grp.add(h2);
+  const gl=new THREE.Sprite(glowMat(0xe8f0ff));gl.scale.set(2.4,2.4,1);grp.add(gl);return grp}
+const TPL={jacket:makeJacket(),spike:makeSpike(),shield:makeShield(),slow:makeSlow()};
+const BASEY={jacket:.16,spike:.55,shield:1,slow:1};
+function itemMesh(k){const m=TPL[k].clone();scene.add(m);return m}
+
+// effects
+const fxs=[];
+function burst(pos,col,size,sparks){const gs=new THREE.Sprite(glowMat(col));gs.position.copy(pos);scene.add(gs);const parts=[];
+  if(sparks)for(let i=0;i<16;i++){const s=new THREE.Sprite(glowMat(col));s.scale.set(.4,.4,1);s.position.copy(pos);scene.add(s);const a=Math.random()*Math.PI*2,b=Math.random()*Math.PI-Math.PI/2;
+    parts.push({s,v:new THREE.Vector3(Math.cos(a)*Math.cos(b),Math.sin(b),Math.sin(a)*Math.cos(b)).multiplyScalar(4+Math.random()*3)})}
+  fxs.push({t:0,life:sparks?.8:.5,step(p,dt){const k=size*(1.5+p*6);gs.scale.set(k,k,1);gs.material.opacity=1-p;for(const q of parts){q.s.position.addScaledVector(q.v,dt);q.v.multiplyScalar(.95);q.s.material.opacity=1-p}},
+    end(){scene.remove(gs);gs.material.dispose();for(const q of parts){scene.remove(q.s);q.s.material.dispose()}}})}
+function stepFx(dt){for(let i=fxs.length-1;i>=0;i--){const f=fxs[i];f.t+=dt;const p=Math.min(1,f.t/f.life);f.step(p,dt);if(p>=1){f.end();fxs.splice(i,1)}}}
+const V=new THREE.Vector3();
+function pop(text,pos,col){V.copy(pos).project(cam);const r=view.getBoundingClientRect();const el=document.createElement('div');el.className='pop';el.textContent=text;el.style.color=col;
+  el.style.left=clamp((V.x+1)/2*r.width,40,r.width-40)+'px';el.style.top=clamp((1-V.y)/2*r.height,30,r.height-20)+'px';$('#pops').appendChild(el);setTimeout(()=>el.remove(),900)}
+const boatPos=()=>new THREE.Vector3(boat.position.x,1.2,0);
+
+// ---------- game ----------
+function other(i){let j;do j=Math.floor(Math.random()*4);while(j===i);return j}
+function spawnFly(){const P=g.P,T=g.target,isT=Math.random()<P.tp;let c=T.c,s=T.s;
+  if(g.hear){c=-1;s=0}else
+  if(!isT){if(st.set.shapeOnly){s=other(T.s);if(P.sim>=1&&Math.random()<.5)c=T.c;else c=Math.floor(Math.random()*4)}
+    else if(P.sim===0){c=other(T.c);s=other(T.s)}else if(P.sim===1){c=other(T.c)}else{if(Math.random()<.55)s=other(T.s);else c=other(T.c)}
+    if(g.prevT&&Math.random()<.4){c=g.prevT.c;s=g.prevT.s}}
+  const r=Math.random(),mix=r<.35?1.6:r<.7?1:.65,ramp=1-.25*Math.min(1,g.t/RUN_SEC),dist=9+Math.random()*7;
+  const range=Math.tan(cam.fov*Math.PI/360)*(dist+8.5)*cam.aspect+1.4;
+  g.fly={dir:Math.random()<.5?1:-1,dist,y:1.8+Math.random()*2.4,arc:(Math.random()*2-1)*1.3,range,u:0,c,s,isT,tr:Math.max(.5,P.travel*mix*ramp),mesh:flyMesh(c,s),cx0:g.camX,h:[],ghosts:[]};
+  g.fly.col=c<0?0xe8e4ff:COL[c][1];if(g.hear)bell(isT?g.bells[0]:g.bells[1]);
+  for(let i=0;i<4;i++){const gs=new THREE.Sprite(glowMat(g.fly.col));const k=1.5-i*.25;gs.scale.set(k,k,1);gs.material.opacity=.35-i*.07;gs.visible=false;scene.add(gs);g.fly.ghosts.push(gs)}}
+// smooth flight: steady speed, path anchored to where the camera was (eased, not jerked), gentle one-axis spin,
+// scale/fade in and out, and a glowing trail drawn from where it actually was
+function placeFly(o,dt){o.cx0+=(g.camX-o.cx0)*Math.min(1,dt*1.5);
+  const x=o.cx0+o.dir*(-o.range+2*o.range*o.u),y=o.y+Math.sin(o.u*Math.PI)*o.arc;o.mesh.position.set(x,y,-o.dist);
+  const fa=clamp(Math.min(o.u/.07,(1-o.u)/.07),0,1),e=1-(1-fa)*(1-fa);o.mesh.scale.setScalar(.45+.55*e);o.mesh.children[1].material.opacity=.6*e;
+  o.mesh.userData.body.rotation.y+=2.2*dt;
+  o.h.push(x,y);if(o.h.length>24)o.h.splice(0,2);
+  o.ghosts.forEach((gs,i)=>{const j=o.h.length-2-(i+1)*4;if(j<0){gs.visible=false;return}gs.visible=true;gs.position.set(o.h[j],o.h[j+1],-o.dist);gs.material.opacity=(.35-i*.07)*e})}
+function dropFly(){const o=g.fly;g.fly=null;g.wait=g.P.gap;scene.remove(o.mesh);o.mesh.children[1].material.dispose();for(const gs of o.ghosts){scene.remove(gs);gs.material.dispose()}return o}
+function onScreen(pos){V.copy(pos).project(cam);return Math.abs(V.x)<1.03&&Math.abs(V.y)<1.03}
+
+function slip(pos){const at=pos||boatPos();
+  if(g.shield>0){g.shield--;burst(at,0x7aa8ff,.6,false);tone(520,.15,.1);pop('Shield saved you',at,'#7aa8ff')}else{g.combo=0;bonk();burst(at,0xff6f59,.45,false)}}
+function press(){if(!g||g.paused)return;tapBtn.classList.add('dn');setTimeout(()=>tapBtn.classList.remove('dn'),110);const o=g.fly;
+  if(o&&onScreen(o.mesh.position)){const pos=o.mesh.position.clone();dropFly();
+    if(o.isT){g.hits++;g.combo++;g.flash=1;const pts=25+Math.min(g.combo,10)*5;g.score+=pts;burst(pos,o.col,1,true);pop('+'+pts,pos,'#ffe08a');plinkHit()}
+    else{g.falses++;slip(pos)}}
+  else{g.stray++;slip(null)}}
+function applyPU(k,pos){const p=PUS.find(q=>q.k===k);g.puGot++;g.flash=.7;chime();burst(pos,p.col,.8,true);if(k==='shield')g.shield=Math.min(2,g.shield+1);else g.slow=5;pop(p.label,pos,p.css)}
+function getJacket(pos){g.jkGot++;g.score+=10;g.flash=.35;tone(880*2**((g.jkGot%5)*2/12),.14,.1);burst(pos,0xff8c1a,.5,false);pop('+10',pos,'#ffb366')}
+function hitSpike(pos){g.spikes++;if(g.shield>0){g.shield--;burst(pos,0x7aa8ff,.7,false);tone(520,.15,.1);pop('Shield saved you',pos,'#7aa8ff');return}
+  g.score=Math.max(0,g.score-30);g.combo=0;g.hurt=1;bonk();tone(95,.3,.18,'sawtooth');burst(pos,0xb14cff,.8,true);pop('-30',pos,'#d79bff')}
+function switchTimes(L){const n=L<4?1:L<12?2:3,out=[];for(let i=0;i<n;i++)out.push(12+(38/n)*i+Math.random()*(38/n-6));return out}
+function doSwitch(){let T;do T={c:Math.floor(Math.random()*4),s:Math.floor(Math.random()*4)};while(T.c===g.target.c&&T.s===g.target.s);
+  g.prevT=g.target;g.target=T;g.switches++;g.wait=1.4;dingDong();
+  const f=$('#flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');
+  const c=$('#swc');c.innerHTML='New firefly '+svgShape(T.c,T.s,30);c.classList.remove('on');void c.offsetWidth;c.classList.add('on');
+  $('#tIcon').innerHTML=svgShape(T.c,T.s,22);const tb=$('#tbox');tb.classList.remove('pulse');void tb.offsetWidth;tb.classList.add('pulse')}
+function trail(w){const P=g.P,slope=(X(w+3,P)-X(w-3,P))/6;return clamp(P.jkOff*Math.sin(w*P.jkWeave+g.phase)-slope*.5,-.85,.85)}
+
+function update(dt){const P=g.P;g.t+=dt;g.d+=P.speed*dt;const sp=span(P);
+  if(g.keys)g.tx=clamp(g.tx+g.keys*sp*1.6*dt,-sp,sp);
+  g.sx+=(g.tx-g.sx)*Math.min(1,dt*9);
+  g.off=Math.abs(g.sx-X(g.d,P))>P.hw-.45;if(g.off)g.wallT+=dt;
+  g.flash=Math.max(0,g.flash-dt*3);g.hurt=Math.max(0,g.hurt-dt*2.5);if(g.slow>0)g.slow=Math.max(0,g.slow-dt);
+  if(!g.hear&&g.sw.length&&g.t>=g.sw[0]&&!g.fly){g.sw.shift();doSwitch()}
+  if(!g.fly){g.wait-=dt;if(g.wait<=0&&g.t<RUN_SEC-1.6)spawnFly()}
+  else{const o=g.fly;o.u+=dt*(g.slow>0?.55:1)/o.tr;placeFly(o,dt);
+    if(o.u>=1){const pos=o.mesh.position.clone();dropFly();if(o.isT){g.misses++;slip(pos)}else{g.ignored++;g.combo++;g.score+=10;burst(pos,0xbfe9ff,.5,false);plinkIgnore()}}}
+  const late=g.t>=RUN_SEC-3,front=g.d+88;
+  while(!late&&g.nextJk<=front){const w=g.nextJk;
+    if(g.spikeAt.has(g.chainLeft))g.items.push({w,off:trail(w),k:'spike',chk:0,m:itemMesh('spike')});else g.items.push({w,off:trail(w),k:'jacket',chk:0,chain:g.chainId,last:g.chainLeft===1,m:itemMesh('jacket')});
+    g.chainLeft--;if(g.chainLeft<=0){g.chainId++;g.chainLeft=rint(P.jkLen);g.spikeAt=trailSpikes(g.chainLeft);g.nextJk+=P.jkSp+rnd(P.jkGap);g.phase=Math.random()*6}else g.nextJk+=P.jkSp}
+  const add=k=>{let w=front;while(g.items.some(q=>q.k!=='jacket'&&Math.abs(q.w-w)<4))w+=4;const tr=trail(w),side=tr>0?-1:1;g.items.push({w,off:clamp(tr+side*(.5+Math.random()*.3),-.8,.8),k,chk:0,m:itemMesh(k)})};
+  g.hzT-=dt;if(g.hzT<=0&&!late){g.hzT=P.hz*(.75+Math.random()*.5);add('spike')}
+  g.puT-=dt;if(g.puT<=0&&!late){g.puT=P.pu*(.85+Math.random()*.4);add(PUS[Math.floor(Math.random()*PUS.length)].k)}
+  for(let i=g.items.length-1;i>=0;i--){const it=g.items[i],x=X(it.w,P)+it.off*P.hw,z=-(it.w-g.d);
+    it.m.position.set(x,BASEY[it.k]+Math.sin(g.t*3+it.w)*.08,z);it.m.rotation.y+=dt*(it.k==='jacket'?.6:1.6);if(it.k==='spike')it.m.rotation.x+=dt;
+    if(!it.chk&&it.w<=g.d){it.chk=1;const dx=Math.abs(g.sx-x),pos=it.m.position.clone();let got=false;
+      if(it.k==='jacket'){g.jkSeen++;if(dx<P.jkR){got=true;getJacket(pos)}else g.chainBroken[it.chain]=1;
+        if(it.last&&!g.chainBroken[it.chain]){g.score+=30;g.chains++;chime();pop('Full trail +30',boatPos().setY(2.4),'#ffd166')}}
+      else if(it.k==='spike'){if(dx<1.05){got=true;hitSpike(pos)}}
+      else{g.puSeen++;if(dx<1.4){got=true;applyPU(it.k,pos)}}
+      if(got){scene.remove(it.m);g.items.splice(i,1);continue}}
+    if(z>6){scene.remove(it.m);g.items.splice(i,1)}}
+  if(g.t>=RUN_SEC)endRun()}
+
+function clearWorld(){if(!g)return;for(const it of g.items)scene.remove(it.m);g.items=[];if(g.fly)dropFly()}
+
+// ---------- render loop (always running; the river idles between runs) ----------
+let last=performance.now(),idleD=0,camX=0;const idleP=()=>params(st.level);
+function hud(){if(!g)return;$('#tbar').style.transform='scaleX('+Math.max(0,1-g.t/RUN_SEC)+')';$('#hRun').textContent='Run '+g.run+' of '+RUNS+'  ·  '+g.score;
+  $('#hCombo').textContent=g.combo>=3?g.combo+' in a row':'';$('#hShield').textContent=g.shield?'Shield ×'+g.shield:'';$('#hSlow').textContent=g.slow>0?'Slow time '+Math.ceil(g.slow)+'s':''}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  let P,d,sx,t=now/1000;
+  if(g){if(!g.paused)update(dt);if(g){P=g.P;d=g.d;sx=g.sx}}
+  if(!g){P=idleP();idleD+=dt*3;d=idleD;sx=X(d,P)}
+  updRiver(d,P);updTrees(d,P);stepFx(dt);
+  const red=g&&(g.off||g.hurt>0),fl=g?g.flash:0;
+  boat.position.set(sx,Math.sin(t*2.2)*.05,0);boat.rotation.z=g?clamp(-(g.tx-g.sx)*.06,-.35,.35):0;boat.rotation.y=-(X(d+3,P)-X(d-3,P))/6*.6;
+  lampMat.color.set(red?0xff6f59:0xffd166);lampGlow.material.color.set(red?0xff6f59:0xffb627);lampGlow.scale.setScalar(2.4+fl*3);lampLight.intensity=1.4+fl*2.5;
+  shieldRing.visible=!!(g&&g.shield>0);
+  camX+=(sx*.75-camX)*Math.min(1,dt*4);if(g)g.camX=camX;
+  cam.position.set(camX,5.2,8.5);cam.lookAt(camX+(X(d+15,P)-X(d,P))*.45,.8,-14);
+  const spn=span(P),f=clamp(sx/spn/2+.5,0,1),w=steerEl.clientWidth;knob.style.left=(22+f*(w-44))+'px';
+  hud();renderer.render(scene,cam);requestAnimationFrame(frame)}
+
+// ---------- controls ----------
+let steerId=null,sx0=0,tx0=0;
+const sensK=()=>.55+st.set.sens*.12;
+const steerTo=e=>{if(!g)return;const r=steerEl.getBoundingClientRect(),sp=span(g.P);
+  if(st.set.rel){g.tx=clamp(tx0+(e.clientX-sx0)/(r.width-44)*2*sp*sensK(),-sp,sp)}
+  else{const f=clamp((e.clientX-r.left-22)/(r.width-44),0,1);g.tx=(f-.5)*2*sp}};
+steerEl.addEventListener('pointerdown',e=>{if(!g||g.paused)return;e.preventDefault();steerId=e.pointerId;sx0=e.clientX;tx0=g.tx;try{steerEl.setPointerCapture(e.pointerId)}catch(err){}if(!st.set.rel)steerTo(e)});
+steerEl.addEventListener('pointermove',e=>{if(e.pointerId===steerId)steerTo(e)});
+view.addEventListener('pointerdown',e=>{if(tiltOn&&g&&!g.paused){e.preventDefault();press()}});
+// tilt steering: needs a page served from its own site; inside claude.ai it falls back to sliding
+let tiltOn=false,tiltZero=null,tiltRaw=null,tiltSeen=false;
+function tiltAngle(e){const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;if(a===90)return e.beta;if(a===-90||a===270)return -e.beta;return e.gamma}
+addEventListener('deviceorientation',e=>{if(e.gamma==null)return;tiltSeen=true;tiltRaw=tiltAngle(e);
+  if(!tiltOn||!g||g.paused)return;if(tiltZero===null)tiltZero=tiltRaw;const max=36-st.set.sens*2.6,sp=span(g.P);g.tx=clamp((tiltRaw-tiltZero)/max,-1,1)*sp});
+async function startTilt(){if(st.set.mode!=='tilt'){tiltOn=false;return true}
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')return false}}catch(e){return false}
+  if(!tiltSeen)await new Promise(r=>setTimeout(r,900));
+  if(!tiltSeen)return false;tiltOn=true;tiltZero=tiltRaw;return true}
+function applyLayout(){const stg=$('#stage');stg.classList.toggle('lefty',st.set.lefty);stg.classList.toggle('tilt',tiltOn);$('#thint').hidden=!(tiltOn&&g)}
+['pointerup','pointercancel'].forEach(tp=>steerEl.addEventListener(tp,e=>{if(e.pointerId===steerId)steerId=null}));
+tapBtn.addEventListener('pointerdown',e=>{e.preventDefault();press()});
+const held={l:0,r:0};
+addEventListener('keydown',e=>{if(!g)return;const k=e.key.toLowerCase();
+  if(k===' '||k==='enter'||k==='j'){e.preventDefault();if(!e.repeat)press();return}
+  if(k==='arrowleft'||k==='a'){held.l=1;e.preventDefault()}if(k==='arrowright'||k==='d'){held.r=1;e.preventDefault()}if(k==='escape'||k==='p')pause();g.keys=held.r-held.l});
+addEventListener('keyup',e=>{if(!g)return;const k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')held.l=0;if(k==='arrowright'||k==='d')held.r=0;g.keys=held.r-held.l});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+// ---------- screens ----------
+function svgShape(c,s,z){const col=COL[c][2],h=z/2;let el;
+  if(s===0)el=`<circle cx="${h}" cy="${h}" r="${h*.8}"/>`;else if(s===1)el=`<polygon points="${h},${z*.08} ${z*.94},${z*.86} ${z*.06},${z*.86}"/>`;
+  else if(s===2)el=`<rect x="${z*.14}" y="${z*.14}" width="${z*.72}" height="${z*.72}"/>`;else el=`<polygon points="${h},${z*.04} ${z*.92},${h} ${h},${z*.96} ${z*.08},${h}"/>`;
+  return `<svg width="${z}" height="${z}" viewBox="0 0 ${z} ${z}" fill="${col}" aria-hidden="true">${el}</svg>`}
+function show(h){ov.innerHTML=h;ov.hidden=false;const b=ov.querySelector('button');if(b)b.focus()}
+function hide(){ov.hidden=true}
+function pause(){if(!g||g.paused)return;g.paused=true;pausePanel()}
+function pausePanel(note){show(`<div class="panel"><h2>Paused</h2><p>${note||'Take a breath. The run picks up where you left off.'}</p><button class="big" id="res">Resume</button><br><button class="ghost" id="pset">Settings</button> <button class="ghost" id="quit">End session</button></div>`);
+  $('#res').onclick=resume;$('#pset').onclick=settings;
+  $('#quit').onclick=()=>{clearWorld();g=null;sess=null;$('#tbox').hidden=true;$('#pz').hidden=true;home()}}
+// resuming re-applies any settings changed while paused; Resume is a tap, so iPhone can ask for tilt access here
+async function resume(){const ok=await startTilt();if(!ok){tiltOn=false;if(st.set.mode==='tilt'){pausePanel("Tilt isn't available on this page, so you'll keep using the steering strip.");$('#res').onclick=()=>{applyLayout();hide();g.paused=false};return}}
+  if(tiltOn)tiltZero=tiltRaw;applyLayout();hide();g.paused=false;if(tiltOn){$('#thint').hidden=false;setTimeout(()=>{$('#thint').hidden=true},2500)}}
+$('#pz').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();pause()});$('#pz').addEventListener('click',pause);
+function settings(){if(g&&!g.paused)pause();const S=st.set,seg=(k,opts)=>`<span class="seg">${opts.map(([v,l])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(S[k])===String(v)}">${l}</button>`).join('')}</span>`;
+  show(`<div class="panel"><h2>Settings</h2><div class="set">
+  <div class="r"><span>Steering<small>Tilt works once the game has its own site</small></span>${seg('mode',[['slide','Slide'],['tilt','Tilt']])}</div>
+  <div class="r"><span>Slide style<small>Relative moves from where your thumb lands</small></span>${seg('rel',[['true','Relative'],['false','Exact']])}</div>
+  <div class="r"><label for="sens">Sensitivity</label><input type="range" id="sens" min="1" max="10" step="1" value="${S.sens}"></div>
+  <div class="r"><span>Left-handed<small>TAP on the left, steering on the right</small></span>${seg('lefty',[['false','Off'],['true','On']])}</div>
+  <div class="r"><span>Decoys always differ in shape<small>Helpful if colors are hard to tell apart</small></span>${seg('shapeOnly',[['false','Off'],['true','On']])}</div>
+  </div><button class="big" id="done">${g?'Back':'Done'}</button></div>`);
+  ov.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;S[k]=k==='mode'?v:v==='true';save();applyLayout();settings()});
+  $('#sens').oninput=e=>{S.sens=+e.target.value;save()};$('#done').onclick=()=>g?pausePanel('Settings saved. Resume when you’re ready.'):home()}
+$('#gear').onclick=settings;
+function home(){refresh();applyLayout();$('#tbox').hidden=true;const P=params(st.level),done=st.hist.some(h=>h.date===key(new Date()));
+  show(`<div class="panel"><h2>${done?'Nice, you trained today':'Ready to focus?'}</h2>
+  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li><b>New in Beta V1:</b> a lighthouse flash means your firefly just changed. Runs 3 and 5 are listening runs: tap only on the high bell (needs sound on).</li><li>Keyboard: ← → to steer, Space to tap, P to pause. Change controls in Settings, even mid-run.</li></ul>
+  <p>Level ${st.level}${P.sim?' · decoys look more alike now':''}</p>
+  <button class="big" id="go">${done?'Play another session':'Start session'}</button></div>`);
+  $('#go').onclick=()=>{sess={runs:[]};preRun(1)}}
+function preRun(n){const T={c:Math.floor(Math.random()*4),s:Math.floor(Math.random()*4)},hear=st.sound&&(n===3||n===5),B=bellPair(st.level);
+  if(hear)show(`<div class="panel"><h2>Run ${n} of ${RUNS}: listening run</h2><p>Every firefly looks the same. Each one rings a bell as it appears.</p><p><b>Tap only on the high bell.</b> Let low-bell fireflies fly by.</p>
+    <div class="bells"><button class="ghost" id="bh" type="button">Hear high bell</button><button class="ghost" id="bl" type="button">Hear low bell</button></div><button class="big" id="go">Go</button></div>`);
+  else show(`<div class="panel"><h2>Run ${n} of ${RUNS}</h2><p>Your firefly this run:</p><div class="tgt">${svgShape(T.c,T.s,30)} ${COL[T.c][0]} ${SHP[T.s]}</div><p>Hit TAP only when it's on screen. Watch for the lighthouse flash: it means your firefly is changing.</p><button class="big" id="go">Go</button></div>`);
+  if(hear){$('#bh').onclick=()=>{audio();bell(B[0])};$('#bl').onclick=()=>{audio();bell(B[1])}}
+  $('#go').onclick=async()=>{audio();const ok=await startTilt();
+    if(!ok){tiltOn=false;show(`<div class="panel"><h2>Tilt isn't available here</h2><p>This page can't read your phone's tilt, so this run uses the steering strip. Tilt works once the game is on its own site.</p><button class="big" id="go2">Play with the strip</button></div>`);$('#go2').onclick=()=>begin(n,T,hear);return}
+    begin(n,T,hear)}}
+function begin(n,T,hear){hide();$('#pz').hidden=false;held.l=held.r=0;const P=params(st.level),start=idleD;
+    g={run:n,t:0,d:start,sx:X(start,P),tx:X(start,P),keys:0,fly:null,items:[],hits:0,misses:0,falses:0,stray:0,ignored:0,combo:0,score:0,flash:0,shield:0,slow:0,hurt:0,wait:.8,puT:9,puSeen:0,puGot:0,
+      nextJk:start+14,chainLeft:rint(P.jkLen),spikeAt:new Set(),hear,bells:bellPair(st.level),sw:hear?[]:switchTimes(st.level),switches:0,prevT:null,chainId:0,chainBroken:{},chains:0,phase:Math.random()*6,jkSeen:0,jkGot:0,hzT:3,spikes:0,wallT:0,P,target:T,off:false,paused:false,camX};
+    g.spikeAt=trailSpikes(g.chainLeft);$('#tIcon').innerHTML=hear?'<b style="color:#fff">high bell</b>':svgShape(T.c,T.s,22);$('#tbox').hidden=false;applyLayout();if(tiltOn){tiltZero=tiltRaw;$('#thint').hidden=false;setTimeout(()=>{$('#thint').hidden=true},3500)}}
+function endRun(){const r=g;clearWorld();idleD=r.d;g=null;$('#pz').hidden=true;$('#tbox').hidden=true;$('#thint').hidden=true;
+  const slips=r.falses+r.stray,tot=r.hits+r.misses+slips+r.ignored,acc=tot?(r.hits+r.ignored)/tot:1;
+  const water=clamp(1-r.wallT/RUN_SEC,0,1),pick=r.jkSeen?r.jkGot/r.jkSeen:1,steer=clamp(.55*water+.45*pick-Math.min(.3,r.spikes*.05),0,1);
+  let ch=0;if(acc>=.8&&steer>=.75)ch=1;else if(acc<.6||steer<.55)ch=-1;
+  st.level=clamp(st.level+ch,1,MAXL);const t=key(new Date());if(!st.days.includes(t))st.days.push(t);st.days=st.days.slice(-120);save();
+  sess.runs.push({acc,steer,score:r.score});refresh();
+  const msg=ch>0?'Great run. It gets a bit harder next time.':ch<0?'That was a lot. Easing off a little.':'Right in the sweet spot. Holding steady.',lastRun=r.run>=RUNS;
+  show(`<div class="panel"><h2>${r.score} points</h2>
+  <div class="stats"><div><b>${r.hits}</b><span>caught</span></div><div><b>${r.ignored}</b><span>decoys ignored</span></div><div><b>${r.misses}</b><span>missed</span></div><div><b>${slips}</b><span>wrong taps</span></div></div>
+  <p>Focus ${Math.round(acc*100)}% · On the water ${Math.round(water*100)}%</p><p>Life jackets ${r.jkGot} of ${r.jkSeen} · Full trails ${r.chains} · Spikes hit ${r.spikes}</p><p>${r.hear?'Listening run':'Firefly switches: '+r.switches}</p><p>${msg}</p>
+  <button class="big" id="go">${lastRun?'Finish session':'Next run'}</button>${lastRun?'':'<br><button class="ghost" id="quit">Stop here</button>'}</div>`);
+  $('#go').onclick=()=>lastRun?finish():preRun(r.run+1);if(!lastRun)$('#quit').onclick=finish}
+function finish(){if(sess&&sess.runs.length){const n=sess.runs.length,a=sess.runs.reduce((s,x)=>s+x.acc,0)/n,b=sess.runs.reduce((s,x)=>s+x.steer,0)/n,sc=sess.runs.reduce((s,x)=>s+x.score,0);
+    st.hist.push({date:key(new Date()),level:st.level,acc:a,steer:b,score:sc,runs:n});st.hist=st.hist.slice(-60);save()}sess=null;home()}
+function refresh(){$('#cLvl').textContent=st.level;$('#cStk').textContent=streak();const h=st.hist.slice(-14).reverse();
+  $('#hist').innerHTML=h.length?h.map(x=>{const lab=new Date(x.date+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return `<div class="row"><span>${lab}</span><div class="bar2" title="Level ${x.level}"><i style="width:${Math.max(4,x.level/MAXL*100)}%"></i></div><span>Lv ${x.level} · ${Math.round(x.acc*100)}%</span></div>`}).join('')
+    :'<p class="empty">Finish a session and your level and focus score show up here, one row per session.</p>'}
+$('#reset').onclick=e=>{if(!confirmReset){confirmReset=true;e.target.textContent='Tap again to erase your Beta V1 progress';return}
+  st={level:1,hist:[],days:[],sound:st.sound};save();confirmReset=false;e.target.textContent='Progress reset';if(!g)home()};
+if(st.sound===undefined)st.sound=true;
+const sndBtn=$('#snd');const sndLabel=()=>{sndBtn.textContent=st.sound?'Sound on':'Sound off'};sndLabel();
+sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}};
+resize();applyLayout();home();requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>

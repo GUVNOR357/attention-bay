@@ -2,7 +2,7 @@
 
 A free focus-training game for the browser. You steer a lantern boat down a winding night river with one thumb while watching for one kind of firefly with the other. Difficulty adapts after every run, so you're always practicing right at the edge of your ability.
 
-**Play it:** `https://guvnor357.github.io/attention-bay/` (2D) · `https://guvnor357.github.io/attention-bay/3d/` (3D)
+**Play it:** `https://guvnor357.github.io/attention-bay/` (2D) · `https://guvnor357.github.io/attention-bay/3d/` (3D) · `https://guvnor357.github.io/attention-bay/beta/` (Beta V1)
 
 > Attention Bay is a free practice tool, not a medical treatment, and it has not been clinically tested. It borrows the general idea behind adaptive multitasking games for ADHD but isn't affiliated with, or endorsed by, any company that makes them.
 
@@ -27,7 +27,14 @@ After each run, the game looks at two skills:
 
 If both are strong, you level up: the river narrows, twists more and moves faster, fireflies cross faster, decoys look more alike, and life jacket trails get shorter and sit nearer the banks. If either skill drops, the game eases off. There are 30 levels.
 
-## Two versions
+## Beta V1 (`/beta/`)
+
+The 3D game plus two new challenges:
+
+- **Firefly switches:** during a run, a lighthouse flash and a two-note chime mean your target firefly has changed. For a while after a switch, the old target keeps showing up as a decoy. Level 1 has one switch per run; higher levels have up to three.
+- **Listening runs:** runs 3 and 5 are about sound. Every firefly looks the same and rings a bell as it appears. Tap only on the high bell. As you level up, the two bells get closer in pitch. With sound off, these become normal runs.
+
+## Versions
 
 | | 2D (`/`) | 3D (`/3d/`) |
 |---|---|---|
@@ -55,8 +62,12 @@ attention-bay/
 ├── index.html        2D game (single file: HTML, CSS and JavaScript)
 ├── manifest.json     app name and icons for "Add to Home Screen"
 ├── icon-*.png        red triangle app icon
-└── 3d/
-    ├── index.html    3D game (uses three.js r128 from cdnjs)
+├── 3d/
+│   ├── index.html    3D game (uses three.js r128 from cdnjs)
+│   ├── manifest.json
+│   └── icon-*.png
+└── beta/
+    ├── index.html    Beta V1: 3D plus firefly switches and listening runs
     ├── manifest.json
     └── icon-*.png
 ```
