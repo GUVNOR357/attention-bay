@@ -2,7 +2,7 @@
 
 A free focus-training game for the browser. You steer a lantern boat down a winding night river with one thumb while watching for one kind of firefly with the other. Difficulty adapts after every run, so you're always practicing right at the edge of your ability.
 
-**Play it:** `https://guvnor357.github.io/attention-bay/` (2D) · `https://guvnor357.github.io/attention-bay/3d/` (3D) · `https://guvnor357.github.io/attention-bay/beta/` (Beta V1)
+**Play it:** `https://guvnor357.github.io/attention-bay/` (2D) · `https://guvnor357.github.io/attention-bay/3d/` (3D) · `https://guvnor357.github.io/attention-bay/beta/` (Beta V1) · `https://guvnor357.github.io/attention-bay/beta-test/` (Beta Test)
 
 > Attention Bay is a free practice tool, not a medical treatment, and it has not been clinically tested. It borrows the general idea behind adaptive multitasking games for ADHD but isn't affiliated with, or endorsed by, any company that makes them.
 
@@ -33,6 +33,10 @@ The 3D game plus two new challenges:
 
 - **Firefly switches:** during a run, a lighthouse flash and a two-note chime mean your target firefly has changed. For a while after a switch, the old target keeps showing up as a decoy. Level 1 has one switch per run; higher levels have up to three.
 - **Listening runs:** runs 3 and 5 are about sound. Every firefly looks the same and rings a bell as it appears. Tap only on the high bell. As you level up, the two bells get closer in pitch. With sound off, these become normal runs.
+
+## Beta Test (`/beta-test/`)
+
+The same as Beta V1, but fireflies never cross the screen in less than 1 second (slower ones take up to about 2.7 seconds). It keeps its own progress.
 
 ## Versions
 
@@ -66,8 +70,12 @@ attention-bay/
 │   ├── index.html    3D game (uses three.js r128 from cdnjs)
 │   ├── manifest.json
 │   └── icon-*.png
-└── beta/
-    ├── index.html    Beta V1: 3D plus firefly switches and listening runs
+├── beta/
+│   ├── index.html    Beta V1: 3D plus firefly switches and listening runs
+│   ├── manifest.json
+│   └── icon-*.png
+└── beta-test/
+    ├── index.html    Beta Test: Beta V1 with fireflies capped at 1 second per crossing
     ├── manifest.json
     └── icon-*.png
 ```
