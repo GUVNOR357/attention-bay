@@ -116,9 +116,20 @@ function streak(){const set=new Set(st.days);const d=new Date();if(!set.has(key(
 function params(L){const t=(L-1)/(MAXL-1);return{speed:110+t*210,width:.58-t*.32,curve:.9+t*1.1,travel:1.0-t*.6,gap:.9-t*.55,tp:.45,pu:17-t*2,jkSp:58+t*14,jkLen:[8-t*4,11-t*5],jkGap:[70+t*200,150+t*300],jkOff:.3+t*.5,jkWeave:.0035*(1+t*1.4),jkR:42-t*18,hz:4.6-t*2.6,sim:L<8?0:L<16?1:2}}
 
 // sound
-let ac=null;
-function audio(){if(!st.sound)return;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
-function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
+// Sound setup. iPhones mute web audio through the speaker when the ringer switch is on silent, and suspend it
+// after app switches or calls. Fixes: ask for "playback" audio, keep a silent audio element playing, route through
+// a compressor, and wake the audio on every touch and whenever the page comes back.
+let ac=null,outNode=null,unlockEl=null;const SILENT='data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+function audio(){if(!st.sound)return;try{
+  if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch(e){}
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);outNode=comp}
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+  if(!unlockEl){unlockEl=document.createElement('audio');unlockEl.setAttribute('playsinline','');unlockEl.setAttribute('x-webkit-airplay','deny');unlockEl.loop=true;unlockEl.src=SILENT}
+  const p=unlockEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+addEventListener('pointerdown',()=>{if(st.sound&&(!ac||ac.state!=='running'||(unlockEl&&unlockEl.paused)))audio()},{capture:true});
+addEventListener('keydown',()=>{if(st.sound&&ac&&ac.state!=='running')audio()},{capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(unlockEl)unlockEl.pause()}else if(ac&&st.sound)audio()});
+function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;if(ac.state!=='running')ac.resume().catch(()=>{});try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(outNode||ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
 const SCALE=[0,2,4,7,9,12,14,16,19,21,24];
 function plinkHit(){const f=660*2**(SCALE[Math.min(g.combo,10)]/12);tone(f,.4,.28);tone(f*2,.2,.08);tone(f*3,.12,.03)}
 function plinkIgnore(){tone(990*2**(SCALE[Math.min(g.combo,10)]/12),.2,.12)}
@@ -295,7 +306,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function pause(){if(!g||g.paused)return;g.paused=true;pausePanel()}
 function pausePanel(){show(`<div class="panel"><h2>Paused</h2><p>Take a breath. The run picks up where you left off.</p><button class="big" id="res">Resume</button><br><button class="ghost" id="psnd">${st.sound?'Sound: on':'Sound: off'}</button> <button class="ghost" id="quit">End session</button></div>`);
   $('#res').onclick=()=>{hide();g.paused=false;loop()};
-  $('#psnd').onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.2,.15)}pausePanel()};
+  $('#psnd').onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.2,.15)}else if(unlockEl)unlockEl.pause();pausePanel()};
   $('#quit').onclick=()=>{g=null;sess=null;$('#pz').hidden=true;home()}}
 $('#pz').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();pause()});$('#pz').addEventListener('click',pause);
 
@@ -344,7 +355,7 @@ $('#reset').onclick=e=>{if(!confirmReset){confirmReset=true;e.target.textContent
 
 if(st.sound===undefined)st.sound=true;
 const sndBtn=$('#snd');const sndLabel=()=>{sndBtn.textContent=st.sound?'Sound on':'Sound off'};sndLabel();
-sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}};
+sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}else if(unlockEl)unlockEl.pause()};
 size();drawScene(idle);home();
 }
 

@@ -155,9 +155,20 @@ const span=P=>P.amp+P.hw+.6;
 function X(p,P){const f=P.curve;return P.amp*(.5*Math.sin(p*.04*f+.5)+.3*Math.sin(p*.09*f+2.1)+.2*Math.sin(p*.18*f+4))}
 
 // ---------- sound ----------
-let ac=null;
-function audio(){if(!st.sound)return;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
-function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
+// Sound setup. iPhones mute web audio through the speaker when the ringer switch is on silent, and suspend it
+// after app switches or calls. Fixes: ask for "playback" audio, keep a silent audio element playing, route through
+// a compressor, and wake the audio on every touch and whenever the page comes back.
+let ac=null,outNode=null,unlockEl=null;const SILENT='data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+function audio(){if(!st.sound)return;try{
+  if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch(e){}
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);outNode=comp}
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+  if(!unlockEl){unlockEl=document.createElement('audio');unlockEl.setAttribute('playsinline','');unlockEl.setAttribute('x-webkit-airplay','deny');unlockEl.loop=true;unlockEl.src=SILENT}
+  const p=unlockEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+addEventListener('pointerdown',()=>{if(st.sound&&(!ac||ac.state!=='running'||(unlockEl&&unlockEl.paused)))audio()},{capture:true});
+addEventListener('keydown',()=>{if(st.sound&&ac&&ac.state!=='running')audio()},{capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(unlockEl)unlockEl.pause()}else if(ac&&st.sound)audio()});
+function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;if(ac.state!=='running')ac.resume().catch(()=>{});try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(outNode||ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
 const SCALE=[0,2,4,7,9,12,14,16,19,21,24];
 function plinkHit(){const f=660*2**(SCALE[Math.min(g.combo,10)]/12);tone(f,.4,.28);tone(f*2,.2,.08);tone(f*3,.12,.03)}
 function plinkIgnore(){tone(990*2**(SCALE[Math.min(g.combo,10)]/12),.2,.12)}
@@ -426,7 +437,7 @@ $('#reset').onclick=e=>{if(!confirmReset){confirmReset=true;e.target.textContent
   st={level:1,hist:[],days:[],sound:st.sound};save();confirmReset=false;e.target.textContent='Progress reset';if(!g)home()};
 if(st.sound===undefined)st.sound=true;
 const sndBtn=$('#snd');const sndLabel=()=>{sndBtn.textContent=st.sound?'Sound on':'Sound off'};sndLabel();
-sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}};
+sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}else if(unlockEl)unlockEl.pause()};
 resize();applyLayout();home();requestAnimationFrame(frame);
 }
 }

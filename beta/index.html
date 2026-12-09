@@ -165,9 +165,20 @@ const span=P=>P.amp+P.hw+.6;
 function X(p,P){const f=P.curve;return P.amp*(.5*Math.sin(p*.04*f+.5)+.3*Math.sin(p*.09*f+2.1)+.2*Math.sin(p*.18*f+4))}
 
 // ---------- sound ----------
-let ac=null;
-function audio(){if(!st.sound)return;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}}
-function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
+// Sound setup. iPhones mute web audio through the speaker when the ringer switch is on silent, and suspend it
+// after app switches or calls. Fixes: ask for "playback" audio, keep a silent audio element playing, route through
+// a compressor, and wake the audio on every touch and whenever the page comes back.
+let ac=null,outNode=null,unlockEl=null;const SILENT='data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+function audio(){if(!st.sound)return;try{
+  if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch(e){}
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);outNode=comp}
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+  if(!unlockEl){unlockEl=document.createElement('audio');unlockEl.setAttribute('playsinline','');unlockEl.setAttribute('x-webkit-airplay','deny');unlockEl.loop=true;unlockEl.src=SILENT}
+  const p=unlockEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+addEventListener('pointerdown',()=>{if(st.sound&&(!ac||ac.state!=='running'||(unlockEl&&unlockEl.paused)))audio()},{capture:true});
+addEventListener('keydown',()=>{if(st.sound&&ac&&ac.state!=='running')audio()},{capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(unlockEl)unlockEl.pause()}else if(ac&&st.sound)audio()});
+function tone(f,dur,vol,type,delay){if(!ac||!st.sound)return;if(ac.state!=='running')ac.resume().catch(()=>{});try{const t=ac.currentTime+(delay||0),o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);gn.gain.setValueAtTime(.0001,t);gn.gain.exponentialRampToValueAtTime(vol,t+.008);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(outNode||ac.destination);o.start(t);o.stop(t+dur+.03)}catch(e){}}
 const SCALE=[0,2,4,7,9,12,14,16,19,21,24];
 function plinkHit(){const f=660*2**(SCALE[Math.min(g.combo,10)]/12);tone(f,.4,.28);tone(f*2,.2,.08);tone(f*3,.12,.03)}
 function plinkIgnore(){tone(990*2**(SCALE[Math.min(g.combo,10)]/12),.2,.12)}
@@ -416,7 +427,7 @@ function settings(){if(g&&!g.paused)pause();const S=st.set,seg=(k,opts)=>`<span 
 $('#gear').onclick=settings;
 function home(){refresh();applyLayout();$('#tbox').hidden=true;const P=params(st.level),done=st.hist.some(h=>h.date===key(new Date()));
   show(`<div class="panel"><h2>${done?'Nice, you trained today':'Ready to focus?'}</h2>
-  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li><b>New in Beta V1:</b> a lighthouse flash means your firefly just changed. Runs 3 and 5 are listening runs: tap only on the high bell (needs sound on).</li><li>Keyboard: ← → to steer, Space to tap, P to pause. Change controls in Settings, even mid-run.</li></ul>
+  <ul class="tips"><li><b>Left thumb steers.</b> Follow the trails of orange life jackets through the bends, dodge purple spikes, and grab a rare shield or slow-time.</li><li><b>Right thumb hits TAP</b> only while your firefly is flying across.</li><li><b>Let decoys fly by.</b> Holding back earns a plink too.</li><li><b>New in Beta V1:</b> a lighthouse flash means your firefly just changed. Runs 3 and 5 are listening runs: each starts by playing the high and low bells, then you tap only on the high bell (needs sound on).</li><li>Keyboard: ← → to steer, Space to tap, P to pause. Change controls in Settings, even mid-run.</li></ul>
   <p>Level ${st.level}${P.sim?' · decoys look more alike now':''}</p>
   <button class="big" id="go">${done?'Play another session':'Start session'}</button></div>`);
   $('#go').onclick=()=>{sess={runs:[]};preRun(1)}}
@@ -428,7 +439,12 @@ function preRun(n){const T={c:Math.floor(Math.random()*4),s:Math.floor(Math.rand
   $('#go').onclick=async()=>{audio();const ok=await startTilt();
     if(!ok){tiltOn=false;show(`<div class="panel"><h2>Tilt isn't available here</h2><p>This page can't read your phone's tilt, so this run uses the steering strip. Tilt works once the game is on its own site.</p><button class="big" id="go2">Play with the strip</button></div>`);$('#go2').onclick=()=>begin(n,T,hear);return}
     begin(n,T,hear)}}
-function begin(n,T,hear){hide();$('#pz').hidden=false;held.l=held.r=0;const P=params(st.level),start=idleD;
+// listening runs open with an automatic sample: high bell, low bell, high bell again, then go
+function sample(done){const B=bellPair(st.level),seq=[['High bell','tap it',B[0]],['Low bell','let it fly by',B[1]],['High bell','tap it',B[0]]];let i=0;
+  const next=()=>{if(i<seq.length){const[a,b,f]=seq[i++];show(`<div class="panel"><p>Listen</p><h2>${a}</h2><p style="font-size:20px;color:#ffd166"><b>= ${b}</b></p></div>`);bell(f);setTimeout(next,1600)}
+    else{show(`<div class="panel"><h2>Go!</h2></div>`);setTimeout(done,600)}};next()}
+function begin(n,T,hear){if(hear){audio();sample(()=>beginRun(n,T,hear))}else beginRun(n,T,hear)}
+function beginRun(n,T,hear){hide();$('#pz').hidden=false;held.l=held.r=0;const P=params(st.level),start=idleD;
     g={run:n,t:0,d:start,sx:X(start,P),tx:X(start,P),keys:0,fly:null,items:[],hits:0,misses:0,falses:0,stray:0,ignored:0,combo:0,score:0,flash:0,shield:0,slow:0,hurt:0,wait:.8,puT:9,puSeen:0,puGot:0,
       nextJk:start+14,chainLeft:rint(P.jkLen),spikeAt:new Set(),hear,bells:bellPair(st.level),sw:hear?[]:switchTimes(st.level),switches:0,prevT:null,chainId:0,chainBroken:{},chains:0,phase:Math.random()*6,jkSeen:0,jkGot:0,hzT:3,spikes:0,wallT:0,P,target:T,off:false,paused:false,camX};
     g.spikeAt=trailSpikes(g.chainLeft);$('#tIcon').innerHTML=hear?'<b style="color:#fff">high bell</b>':svgShape(T.c,T.s,22);$('#tbox').hidden=false;applyLayout();if(tiltOn){tiltZero=tiltRaw;$('#thint').hidden=false;setTimeout(()=>{$('#thint').hidden=true},3500)}}
@@ -454,7 +470,7 @@ $('#reset').onclick=e=>{if(!confirmReset){confirmReset=true;e.target.textContent
   st={level:1,hist:[],days:[],sound:st.sound};save();confirmReset=false;e.target.textContent='Progress reset';if(!g)home()};
 if(st.sound===undefined)st.sound=true;
 const sndBtn=$('#snd');const sndLabel=()=>{sndBtn.textContent=st.sound?'Sound on':'Sound off'};sndLabel();
-sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}};
+sndBtn.onclick=()=>{st.sound=!st.sound;save();sndLabel();if(st.sound){audio();tone(880,.25,.2)}else if(unlockEl)unlockEl.pause()};
 resize();applyLayout();home();requestAnimationFrame(frame);
 }
 }
