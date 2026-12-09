@@ -100,7 +100,7 @@ button.chip{color:inherit;min-height:34px}
 {
 const $=s=>document.querySelector(s);
 const cv=$('#cv'),ctx=cv.getContext('2d'),ov=$('#ov');
-const COL=[['amber','#ffb627'],['teal','#2ec4b6'],['coral','#ff6f59'],['violet','#b3a6ff']];
+const COL=[['yellow','#ffd23f'],['teal','#2ec4b6'],['red','#ff4d6d'],['violet','#a78bfa']];
 const SHP=['circle','triangle','square','diamond'];
 const PUS=[{k:'shield',col:'#7aa8ff',label:'Shield'},{k:'slow',col:'#e8f0ff',label:'Slow time'}];
 const RUN_SEC=60,RUNS=5,MAXL=30;
@@ -224,7 +224,7 @@ function drawScene(s){if(!W)return;const P=s.P,shipY=PH-48,hw=W*P.width/2;
 function other(i){let j;do j=Math.floor(Math.random()*4);while(j===i);return j}
 // one firefly at a time crosses the screen; speeds are mixed and ramp up over the minute
 function spawnFly(){const P=g.P,T=g.target,isT=Math.random()<P.tp;let c=T.c,s=T.s;
-  if(!isT){if(P.sim===0){c=other(T.c);s=other(T.s)}else if(P.sim===1){c=other(T.c)}else{if(Math.random()<.55)s=other(T.s);else c=other(T.c)}}
+  if(!isT){if(P.sim===0){c=other(T.c);s=other(T.s)}else{c=other(T.c)}}
   const r=Math.random(),mix=r<.35?1.6:r<.7?1:.65,ramp=1-.25*Math.min(1,g.t/RUN_SEC);
   const dir=Math.random()<.5?1:-1;
   g.fly={dir,y0:PH*(.12+Math.random()*.45),arc:(Math.random()*2-1)*PH*.12,u:0,x:dir>0?-30:W+30,y:0,c,s,isT,tr:Math.max(.5,P.travel*mix*ramp),h:[]}}

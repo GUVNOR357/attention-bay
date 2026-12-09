@@ -143,7 +143,7 @@ const $=s=>document.querySelector(s);
 if(!window.THREE){$('#ov').innerHTML='<div class="panel"><h2>Couldn’t load the 3D engine</h2><p>Check your connection and reload the page.</p></div>'}
 else{
 const ov=$('#ov'),view=$('#view'),cv=$('#cv'),tapBtn=$('#tap'),steerEl=$('#steer'),knob=$('#knob');
-const COL=[['amber',0xffb627,'#ffb627'],['teal',0x2ec4b6,'#2ec4b6'],['coral',0xff6f59,'#ff6f59'],['violet',0xb3a6ff,'#b3a6ff']];
+const COL=[['yellow',0xffd23f,'#ffd23f'],['teal',0x2ec4b6,'#2ec4b6'],['red',0xff4d6d,'#ff4d6d'],['violet',0xa78bfa,'#a78bfa']];
 const SHP=['orb','pyramid','cube','diamond'];
 const PUS=[{k:'shield',col:0x7aa8ff,css:'#7aa8ff',label:'Shield'},{k:'slow',col:0xe8f0ff,css:'#e8f0ff',label:'Slow time'}];
 const RUN_SEC=60,RUNS=5,MAXL=30,KEY='attentionbaybeta1';
@@ -287,7 +287,7 @@ function other(i){let j;do j=Math.floor(Math.random()*4);while(j===i);return j}
 function spawnFly(){const P=g.P,T=g.target,isT=Math.random()<P.tp;let c=T.c,s=T.s;
   if(g.hear){c=-1;s=0}else
   if(!isT){if(st.set.shapeOnly){s=other(T.s);if(P.sim>=1&&Math.random()<.5)c=T.c;else c=Math.floor(Math.random()*4)}
-    else if(P.sim===0){c=other(T.c);s=other(T.s)}else if(P.sim===1){c=other(T.c)}else{if(Math.random()<.55)s=other(T.s);else c=other(T.c)}
+    else if(P.sim===0){c=other(T.c);s=other(T.s)}else{c=other(T.c)}
     if(g.prevT&&Math.random()<.4){c=g.prevT.c;s=g.prevT.s}}
   const r=Math.random(),mix=r<.35?1.6:r<.7?1:.65,ramp=1-.25*Math.min(1,g.t/RUN_SEC),dist=9+Math.random()*7;
   const range=Math.tan(cam.fov*Math.PI/360)*(dist+8.5)*cam.aspect+1.4;
@@ -317,7 +317,7 @@ function getJacket(pos){g.jkGot++;g.score+=10;g.flash=.35;tone(880*2**((g.jkGot%
 function hitSpike(pos){g.spikes++;if(g.shield>0){g.shield--;burst(pos,0x7aa8ff,.7,false);tone(520,.15,.1);pop('Shield saved you',pos,'#7aa8ff');return}
   g.score=Math.max(0,g.score-30);g.combo=0;g.hurt=1;bonk();tone(95,.3,.18,'sawtooth');burst(pos,0xb14cff,.8,true);pop('-30',pos,'#d79bff')}
 function switchTimes(L){const n=L<4?1:L<12?2:3,out=[];for(let i=0;i<n;i++)out.push(12+(38/n)*i+Math.random()*(38/n-6));return out}
-function doSwitch(){let T;do T={c:Math.floor(Math.random()*4),s:Math.floor(Math.random()*4)};while(T.c===g.target.c&&T.s===g.target.s);
+function doSwitch(){let T;do T={c:Math.floor(Math.random()*4),s:Math.floor(Math.random()*4)};while(T.c===g.target.c);
   g.prevT=g.target;g.target=T;g.switches++;g.wait=1.4;dingDong();
   const f=$('#flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');
   const c=$('#swc');c.innerHTML='New firefly '+svgShape(T.c,T.s,30);c.classList.remove('on');void c.offsetWidth;c.classList.add('on');
