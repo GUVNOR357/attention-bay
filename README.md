@@ -2,7 +2,7 @@
 
 A free focus-training game for the browser. You steer a lantern boat down a winding night river with one thumb while watching for one kind of firefly with the other. Difficulty adapts after every run, so you're always practicing right at the edge of your ability.
 
-**Play it:** `https://guvnor357.github.io/attention-bay/` (2D) · `https://guvnor357.github.io/attention-bay/3d/` (3D) · `https://guvnor357.github.io/attention-bay/beta/` (Beta V1) · `https://guvnor357.github.io/attention-bay/beta-test/` (Beta Test)
+**Play it:** `https://guvnor357.github.io/attention-bay/` (2D) · `https://guvnor357.github.io/attention-bay/3d/` (3D) · `https://guvnor357.github.io/attention-bay/beta/` (Beta V1) · `https://guvnor357.github.io/attention-bay/beta-test/` (Beta Test) · `https://guvnor357.github.io/attention-bay/flatbush-run/` (Flatbush Run)
 
 > Attention Bay is a free practice tool, not a medical treatment, and it has not been clinically tested. It borrows the general idea behind adaptive multitasking games for ADHD but isn't affiliated with, or endorsed by, any company that makes them.
 
@@ -37,6 +37,10 @@ The 3D game plus two new challenges:
 ## Beta Test (`/beta-test/`)
 
 The same as Beta V1, but fireflies never cross the screen in less than 1 second (slower ones take up to about 2.7 seconds). It keeps its own progress.
+
+## Flatbush Run (`/flatbush-run/`)
+
+The Beta Test game with a new skin: same levels, scoring, switches and listening runs, set on a night street in Brooklyn. You're a runner in a red hoodie. Life jackets become gold subway tokens, purple spikes become construction barriers, fireflies become drones carrying the glowing shapes, the lighthouse flash becomes a streetlight flash with a horn beep, and the listening-run bells become high and low horns. It keeps its own progress.
 
 ## Versions
 
@@ -74,10 +78,14 @@ attention-bay/
 │   ├── index.html    Beta V1: 3D plus firefly switches and listening runs
 │   ├── manifest.json
 │   └── icon-*.png
-└── beta-test/
-    ├── index.html    Beta Test: Beta V1 with fireflies capped at 1 second per crossing
+├── beta-test/
+│   ├── index.html    Beta Test: Beta V1 with fireflies capped at 1 second per crossing
+│   ├── manifest.json
+│   └── icon-*.png
+└── flatbush-run/
+    ├── index.html    Flatbush Run: Beta Test reskinned as a night street with a runner in a red hoodie
     ├── manifest.json
-    └── icon-*.png
+    └── icon-*.png  red hoodie app icon
 ```
 
 There's no build step. Everything runs as static files.
